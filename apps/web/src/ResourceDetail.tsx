@@ -10,28 +10,22 @@ import {
   presentDetail,
   presentNote,
   presentSummary,
-  presentSummariesList,
   presentTranscript,
   sessionOriginLabel,
 } from "../public/js/library.js";
 
-type SessionDigest = {
-  overview: string[];
-  topics: { startMs: number; title: string; summary?: string; bullets?: string[] }[];
-  categories: { title: string; points: string[] }[];
+type OverviewRead = {
+  topics: { startMs: number; endMs?: number; title: string; text?: string; summary?: string; bullets?: string[] }[];
   quotes: { startMs: number; text: string }[];
-  todos: string[];
+  error: string | null;
 };
-
-type DigestRead = { digest: SessionDigest | null; error: string | null };
 
 type ResourceDetailProps = {
   state: any;
   onBack: () => void;
   onRetitle: (title: string) => Promise<boolean>;
   onGenerate: () => Promise<void>;
-  onShowSummary: (id: string) => Promise<void>;
-  onReadSessionDigest: (id: string) => Promise<DigestRead>;
+  onReadSessionOverview: (id: string) => Promise<OverviewRead>;
   onDelete: () => void;
 };
 
@@ -173,52 +167,39 @@ function DigestPoints({ points }: { points: string[] }) {
   return <ul className="summary-list">{points.map((point, index) => <li key={index}>{point}</li>)}</ul>;
 }
 
-function SessionDigestItem({ startedAt, onRead, jumpTo }: {
+function SessionOverviewItem({ startedAt, onRead, jumpTo }: {
   startedAt: string;
-  onRead: () => Promise<DigestRead>;
+  onRead: () => Promise<OverviewRead>;
   jumpTo: (positionMs: number) => string | null;
 }) {
-  const [result, setResult] = useState<DigestRead>();
+  const [result, setResult] = useState<OverviewRead>();
   const [loading, setLoading] = useState(false);
   const read = async () => {
     setLoading(true);
     setResult(await onRead());
     setLoading(false);
   };
-  const digest = result?.digest;
   return (
     <article className="summary-content">
       <h3>{formatDateTime(startedAt)} 的学习</h3>
       {(!result || result.error) && (
         <Button loading={loading} onClick={() => void read()}>
-          {result?.error ? "重试加载学习纪要" : "查看学习纪要"}
+          {result?.error ? "重试加载课程概览" : "查看课程概览"}
         </Button>
       )}
       {result?.error && <Alert type="warning" showIcon title={result.error} />}
-      {result && !result.error && !digest && <p>本次学习还没有纪要</p>}
-      {digest && (
-        <>
-          {digest.overview.length > 0 && <DigestPoints points={digest.overview} />}
-          {digest.topics.map((topic, index) => (
-            <div key={index}>
-              <h4>{topic.title} <SourceJump href={jumpTo(topic.startMs)}>{formatPosition(topic.startMs)}</SourceJump></h4>
-              {topic.bullets?.length ? <DigestPoints points={topic.bullets} /> : <p>{topic.summary}</p>}
-            </div>
-          ))}
-          {digest.categories.map((category, index) => (
-            <div key={index}>
-              <h4>{category.title}</h4>
-              <DigestPoints points={category.points} />
-            </div>
-          ))}
-          {digest.quotes.map((quote, index) => (
-            <blockquote key={index}>
-              <SourceJump href={jumpTo(quote.startMs)}>{formatPosition(quote.startMs)}</SourceJump> {quote.text}
-            </blockquote>
-          ))}
-          {digest.todos.length > 0 && <><h4>待办</h4><DigestPoints points={digest.todos} /></>}
-        </>
-      )}
+      {result && !result.error && result.topics.length === 0 && result.quotes.length === 0 && <p>本次学习还没有概览</p>}
+      {result?.topics.map((topic, index) => (
+        <div key={index}>
+          <h4>{topic.title} <SourceJump href={jumpTo(topic.startMs)}>{formatPosition(topic.startMs)}</SourceJump></h4>
+          {topic.bullets?.length ? <DigestPoints points={topic.bullets} /> : <p>{topic.text ?? topic.summary}</p>}
+        </div>
+      ))}
+      {result?.quotes.map((quote, index) => (
+        <blockquote key={index}>
+          <SourceJump href={jumpTo(quote.startMs)}>{formatPosition(quote.startMs)}</SourceJump> {quote.text}
+        </blockquote>
+      ))}
     </article>
   );
 }
@@ -228,8 +209,7 @@ export default function ResourceDetail({
   onBack,
   onRetitle,
   onGenerate,
-  onShowSummary,
-  onReadSessionDigest,
+  onReadSessionOverview,
   onDelete,
 }: ResourceDetailProps) {
   const detail = state.detail;
@@ -240,7 +220,7 @@ export default function ResourceDetail({
   const notes = detail.notes || [];
   const sessions = detail.sessions || [];
   const finishedSessions = sessions.filter((session: { status: string }) => session.status === "finished");
-  const summaries = presentSummariesList(state.summaries);
+  const hasSummary = (state.summaries?.length ?? 0) > 0;
   const activeSummary = state.activeSummaryId
     ? state.summaryDetails[state.activeSummaryId]
     : undefined;
@@ -364,32 +344,17 @@ export default function ResourceDetail({
 
       <CollapsibleSection
         id="summary"
-        title="课程总结"
-        subtitle="总结与原文引用会保留在历次生成记录中。"
+        title="学习纪要"
+        subtitle="根据课程已归档的逐字稿和笔记生成。"
         actions={(
           <Button type="primary" loading={state.generating} disabled={state.busy} onClick={() => void onGenerate()}>
-            {state.generating ? "生成中…" : "生成总结"}
+            {state.generating ? "生成中…" : "生成学习纪要"}
           </Button>
         )}
       >
         {state.summariesError && <Alert type="error" showIcon title={state.summariesError} />}
-        {summaries.length > 0 && (
-          <div className="summary-history" aria-label="历次总结">
-            {summaries.map((item: any) => (
-              <Button
-                key={item.id}
-                size="small"
-                type={item.id === state.activeSummaryId ? "primary" : "default"}
-                aria-pressed={item.id === state.activeSummaryId}
-                onClick={() => void onShowSummary(item.id)}
-              >
-                第 {item.ordinal} 次 · {item.generatedAtText} · {item.citationCount} 条引用
-              </Button>
-            ))}
-          </div>
-        )}
-        {summaries.length === 0 && !state.generating && !state.summariesError && (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有课程总结，生成后会保留历次记录。" />
+        {!hasSummary && !state.generating && !state.summariesError && (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有学习纪要。" />
         )}
         {activeSummary === undefined && state.activeSummaryId && (
           <div className="summary-loading"><Spin /> 总结加载中…</div>
@@ -402,6 +367,15 @@ export default function ResourceDetail({
             <p className="summary-meta">生成于 {summary.generatedAtText} · {summary.citationCount} 条引用</p>
             <SummaryBlocks blocks={summary.blocks} />
             {summary.flowchart && <SummaryFlowchart chart={summary.flowchart} />}
+            {summary.categories.length > 0 && <>
+              <h3>主题归纳</h3>
+              <div className="digest-categories">{summary.categories.map((category: { title: string; points: string[] }, index: number) => (
+                <section className="digest-category" key={index}>
+                  <h5>{category.title}</h5>
+                  <DigestPoints points={category.points} />
+                </section>
+              ))}</div>
+            </>}
             {summary.citations.length > 0 && (
               <div className="summary-citations">
                 <h3>原文引用</h3>
@@ -428,12 +402,12 @@ export default function ResourceDetail({
       </CollapsibleSection>
 
       {finishedSessions.length > 0 && (
-        <CollapsibleSection id="session-digests" title="学习纪要">
+        <CollapsibleSection id="session-overviews" title="课程概览">
           {finishedSessions.map((session: { id: string; sourceId: string; startedAt: string }) => (
-            <SessionDigestItem
+            <SessionOverviewItem
               key={session.id}
               startedAt={session.startedAt}
-              onRead={() => onReadSessionDigest(session.id)}
+              onRead={() => onReadSessionOverview(session.id)}
               jumpTo={(positionMs) => buildNoteJumpUrl({ sourceId: session.sourceId, positionMs }, sources)}
             />
           ))}
@@ -480,7 +454,7 @@ export default function ResourceDetail({
       <footer className="detail-delete">
         <div>
           <h2>删除资料</h2>
-          <p>将同时删除逐字稿、笔记与课程总结，此操作不可撤销。</p>
+          <p>将同时删除逐字稿、笔记与学习纪要，此操作不可撤销。</p>
         </div>
         <Button aria-label="删除资料" danger icon={<DeleteOutlined />} disabled={state.busy} onClick={onDelete}>
           删除资料

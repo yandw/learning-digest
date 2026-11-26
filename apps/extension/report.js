@@ -130,7 +130,9 @@ async function openPersistedReport() {
   const storageKey = `${reportRender.REPORT_STORAGE_KEY_PREFIX}${sessionId}`;
   let artifact = null;
   try {
-    const stored = await chrome.storage.local.get(storageKey);
+    const history = new URLSearchParams(location.search).get("history") === "1";
+    const storage = history ? chrome.storage.session : chrome.storage.local;
+    const stored = await storage.get(storageKey);
     artifact = stored?.[storageKey] || null;
   } catch (_error) {
     // Storage unreachable (extension reloaded); treat as missing below.

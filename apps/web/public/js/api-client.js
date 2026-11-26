@@ -137,6 +137,10 @@ export function createApiClient({ fetchImpl, credentials, onUnauthorized } = {})
     return request("GET", `/v1/sessions/${encodeURIComponent(String(id))}/digest`);
   }
 
+  function getSessionOverview(id) {
+    return request("GET", `/v1/sessions/${encodeURIComponent(String(id))}/overview`);
+  }
+
   // Course summary + usage (round 3, contract-r3 §3.1-§3.4). Generation is
   // the user-initiated POST whose contract body is an empty object — the
   // Resource comes from the path, the account from the credential (D17:
@@ -177,5 +181,5 @@ export function createApiClient({ fetchImpl, credentials, onUnauthorized } = {})
     });
   }
 
-  return { request, requestCode, verify, logout, me, createLinkRequest, createResource, listResources, listNotes, getResourceDetail, updateResourceTitle, deleteResource, getSessionTranscript, getSessionDigest, generateSummary, listSummaries, getSummary, getUsage, getAdminSiteCapabilities, updateAdminSiteCapability };
+  return { request, requestCode, verify, logout, me, createLinkRequest, createResource, listResources, listNotes, getResourceDetail, updateResourceTitle, deleteResource, getSessionTranscript, getSessionDigest, getSessionOverview, generateSummary, listSummaries, getSummary, getUsage, getAdminSiteCapabilities, updateAdminSiteCapability };
 }

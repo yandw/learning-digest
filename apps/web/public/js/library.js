@@ -27,7 +27,7 @@
  *
  * Presentation helpers (formatPosition / progressLabel / platformLabel /
  * kindLabel / presentListItem / presentDetail / presentSummary /
- * presentSummariesList / presentUsage) are the data-level view model; the
+ * presentUsage) are the data-level view model; the
  * page builds DOM from them without adding logic.
  */
 
@@ -617,29 +617,12 @@ export function presentSummary(summary, sessions, sources) {
   return {
     id: summary.id,
     blocks: renderMarkdown(summary.content),
+    categories: summary.categories ?? [],
     generatedAtText: formatDateTime(summary.generatedAt),
     citations: (summary.citations || []).map(presentCitation),
     citationCount: (summary.citations || []).length,
     flowchart: groups.size ? { title: flowchart.title, groups: [...groups.values()] } : null,
   };
-}
-
-/**
- * View models for the history list (contract-r3 §3.2: 历次生成，generatedAt
- * 倒序，历史保留可回查). The list arrives newest-first from the API; the
- * ordinal is the generation number — the newest item is 第 N 次 (N = list
- * length), the oldest 第 1 次. Junk input renders as nothing.
- */
-export function presentSummariesList(items) {
-  if (!Array.isArray(items)) {
-    return [];
-  }
-  return items.map((item, index) => ({
-    id: item.id,
-    ordinal: items.length - index,
-    generatedAtText: formatDateTime(item.generatedAt),
-    citationCount: item.citationCount,
-  }));
 }
 
 /**
@@ -881,9 +864,8 @@ export function createLibraryFlow({ api, identity, deleteConfirmMs = DELETE_CONF
   }
 
   /**
-   * Load the summaries history (contract-r3 §3.2, newest first) and focus
-   * one generation — focusId, or the newest when unspecified. An empty
-   * history focuses nothing; a failed list read presents the envelope
+   * Load the current summary projection (or the result just generated).
+   * A failed list read presents the envelope
    * verbatim without failing the whole detail.
    */
   async function loadSummaries({ focusId } = {}) {
@@ -1040,32 +1022,19 @@ export function createLibraryFlow({ api, identity, deleteConfirmMs = DELETE_CONF
     return { ok: true };
   }
 
-  /**
-   * Switch the displayed generation (历次回查): the id goes first so the
-   * click feels immediate, the full form is pulled once and cached.
-   */
-  async function showSummary(summaryId) {
-    if (!detail) {
-      return { ok: false };
+  async function readSessionOverview(id) {
+    const result = await api.getSessionOverview(id);
+    if (result.ok && Array.isArray(result.data?.overview?.topics) && result.data.overview.topics.length) {
+      return { topics: result.data.overview.topics, quotes: [], error: null };
     }
-    activeSummaryId = summaryId;
-    if (summaryDetails[summaryId] === undefined) {
-      await fetchSummaryDetail(summaryId);
-    }
-    return { ok: true };
-  }
-
-  async function readSessionDigest(id) {
-    const result = await api.getSessionDigest(id);
-    if (result.ok && result.data?.digest) return { digest: result.data.digest, error: null };
-    if (result.status === 404 && result.data?.error?.code === "digest_not_generated") {
-      return { digest: null, error: null };
-    }
-    return { digest: null, error: "纪要加载失败，请稍后重试" };
+    if (!result.ok && result.status !== 404) return { topics: [], quotes: [], error: "概览加载失败，请稍后重试" };
+    const legacy = await api.getSessionDigest(id);
+    return { topics: legacy.data?.digest?.topics ?? [], quotes: legacy.data?.digest?.quotes ?? [],
+      error: legacy.ok || legacy.status === 404 ? null : "概览加载失败，请稍后重试" };
   }
 
   return {
     getState, load, collect, openDetail, backToList, retitle, deleteClick, disarmDelete,
-    generateSummary, showSummary, readSessionDigest, pendingTranscriptIds, refreshPendingTranscripts, reset,
+    generateSummary, readSessionOverview, pendingTranscriptIds, refreshPendingTranscripts, reset,
   };
 }

@@ -114,6 +114,9 @@ function v1Fetch({ resolve = [], collect = null, progress = [] } = {}) {
       v1Calls.push({ path, method: init.method, body: JSON.parse(init.body) });
       return answer(resolve[resolveIndex++] ?? resolve[resolve.length - 1], { matched: false });
     }
+    if (/^\/v1\/resources\/[^/]+$/.test(path) && init.method === "GET") {
+      return answer(undefined, { sessions: [], notes: [] });
+    }
     if (/^\/v1\/sources\/[^/]+\/progress$/.test(path)) {
       v1Calls.push({ path, method: init.method, body: JSON.parse(init.body) });
       const scripted = progress[progressIndex++] ?? progress[progress.length - 1];

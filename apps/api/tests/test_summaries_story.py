@@ -268,7 +268,7 @@ def test_story_generate_while_unfinished_catch_up_regenerate_cites_new_material(
     second = generate()
     assert second.status == 201, second.json
     second_summary = second.json["summary"]
-    assert second_summary["id"] != first_summary["id"]
+    assert second_summary["id"] == first_summary["id"]
 
     # Four citations now — the catch-up session's fixture quote is in.
     assert len(second_summary["citations"]) == 4
@@ -289,7 +289,7 @@ def test_story_generate_while_unfinished_catch_up_regenerate_cites_new_material(
     assert FIXTURE_QUOTE_CATCH_UP in second_summary["content"]
     assert second_summary["generation"]["inputChars"] > first_summary["generation"]["inputChars"]
 
-    # History kept: the list is newest-first with the fixture's counts.
+    # The current list contains only the regenerated summary.
     listing = app.request(
         "GET",
         f"/v1/resources/{resource['id']}/summaries",
@@ -298,12 +298,11 @@ def test_story_generate_while_unfinished_catch_up_regenerate_cites_new_material(
     assert listing.status == 200
     assert [[s["id"], s["citationCount"]] for s in listing.json["summaries"]] == [
         [second_summary["id"], 4],
-        [first_summary["id"], 3],
     ]
     detail = app.request(
         "GET", f"/v1/summaries/{first_summary['id']}", headers=auth_header(token)
     )
-    assert detail.json["summary"] == first_summary
+    assert detail.json["summary"] == second_summary
 
     # --- Usage (D18, fixture totals): 4 done ASR segments = 120s; the
     # captions session, the failed segment and the pending one never count. ---

@@ -7,16 +7,18 @@ transcript of a FINISHED Session lands the whole rich report — 核心要点
 (D22): every accepted POST regenerates and overwrites the stored document,
 the opposite of the append-only rolling summary.
 
-Seams under test: POST /v1/sessions/{id}/digest and
-GET /v1/sessions/{id}/digest over the /v1 HTTP endpoints, plus the
-GET /v1/usage extension. The default deterministic stub provider makes
-every expectation repeatable; failure and overwrite cases inject fault
-providers through the same create_app seam the rolling-summary tests use.
+Legacy generation is exercised as a domain fixture, while HTTP reads still
+verify compatibility with old data. HTTP writes now use the Resource summary.
 """
 
 import re
 
 from app.ai_providers import create_stub_provider
+from app.credentials import find_credential_by_token
+from app.errors import ApiError
+from app.session_digest import generate_digest as generate_legacy_digest
+from app.sessions import find_account_session
+from conftest import Response
 from helpers import auth_header, create_session_for, open_account_with_id
 
 EMAIL = "digest@example.com"
@@ -53,12 +55,28 @@ def open_finished_session(app, token: str, records: list, gaps: list | None = No
 
 
 def generate_digest(app, token: str, session_id: str):
-    return app.request(
-        "POST",
-        f"/v1/sessions/{session_id}/digest",
-        headers=auth_header(token),
-        body={},
-    )
+    ctx = app.app.state.ctx
+    account_id = find_credential_by_token(store=app.store, token=token)["accountId"]
+    session = find_account_session(store=app.store, account_id=account_id, session_id=session_id)
+    try:
+        result = generate_legacy_digest(store=app.store, account_id=account_id, session=session,
+            ai_provider=ctx.ai_provider, now=ctx.now)
+        return Response(result["status"], {}, "", result["body"])
+    except ApiError as error:
+        return Response(error.status, {}, "", error.to_body())
+
+
+def test_legacy_write_url_and_canonical_url_share_one_resource_summary(start_app):
+    app = start_app(seed_emails=[EMAIL])
+    token = open_account_with_id(app, EMAIL)["token"]
+    session = open_finished_session(app, token, RECORDS)
+    resource_path = f"/v1/resources/{session['resourceId']}/summaries"
+    canonical = app.request("POST", resource_path, headers=auth_header(token), body={})
+    alias = app.request("POST", f"/v1/sessions/{session['id']}/digest", headers=auth_header(token), body={})
+    assert canonical.status == alias.status == 201
+    assert canonical.json["summary"]["id"] == alias.json["summary"]["id"]
+    assert app.store.count("summaries") == 1
+    assert app.store.count("sessionDigests") == 0
 
 
 def read_digest(app, token: str, session_id: str):

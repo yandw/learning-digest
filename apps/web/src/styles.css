@@ -23,6 +23,7 @@
   --ld-radius-s: 8px;
   --ld-radius-m: 12px;
   --ld-radius-l: 16px;
+  --ld-panel-inset: clamp(8px, 2.5vw, 12px);
   --ld-shadow-1: 0 1px 2px rgba(27, 24, 18, 0.05), 0 1px 6px rgba(27, 24, 18, 0.05);
   --ld-shadow-2: 0 2px 6px rgba(27, 24, 18, 0.06), 0 12px 28px -8px rgba(27, 24, 18, 0.14);
   font-family: var(--ld-reading-font);
@@ -186,7 +187,7 @@ a:hover {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto;
   align-items: end;
   gap: clamp(16px, 3vw, 38px);
-  padding: 16px 32px 16px 16px;
+  padding: 16px var(--ld-panel-inset);
   border-radius: 16px;
   background: var(--ld-neutral-50);
 }
@@ -884,7 +885,7 @@ a:hover {
 
 .detail-panel {
   min-width: 0;
-  padding: 18px 0;
+  padding: 18px var(--ld-panel-inset);
   border-top: 1px solid var(--ld-border);
   background: var(--ld-surface);
 }
@@ -1031,7 +1032,7 @@ a:hover {
 }
 
 .session-block {
-  padding: 20px;
+  padding: 20px var(--ld-panel-inset);
   border: 1px solid var(--ld-border);
   border-radius: 10px;
   background: var(--ld-page-bg);
@@ -1192,6 +1193,28 @@ a:hover {
   white-space: pre-wrap;
 }
 
+.digest-categories {
+  display: grid;
+  gap: 8px;
+}
+
+.digest-category {
+  --category-color: var(--ld-primary);
+  padding: 8px var(--ld-panel-inset);
+  border: 1px solid var(--category-color);
+  border-radius: var(--ld-radius-s);
+  background: color-mix(in srgb, var(--category-color) 10%, var(--ld-surface));
+}
+
+.digest-category:nth-child(4n + 2) { --category-color: var(--ld-green); }
+.digest-category:nth-child(4n + 3) { --category-color: var(--ld-amber); }
+.digest-category:nth-child(4n + 4) { --category-color: #7a4fe0; }
+
+.digest-category h5,
+.digest-category ul {
+  margin: 0;
+}
+
 .summary-citations {
   margin-top: 28px;
 }
@@ -1229,7 +1252,7 @@ a:hover {
 
 .detail-delete {
   justify-content: space-between;
-  padding: 20px 4px 0;
+  padding: 20px var(--ld-panel-inset) 0;
   border-top: 1px solid var(--ld-border);
 }
 
@@ -1273,7 +1296,6 @@ a:hover {
     grid-template-columns: minmax(0, 1fr);
     justify-items: start;
     gap: 8px;
-    padding: 16px 18px;
     border-radius: 12px;
   }
 

@@ -195,22 +195,13 @@ GET /v1/usage 的 Usage 在 contract-r3 §2.4 的四键之上追加两个键（�
 
 ### 7.2 端点
 
-#### POST /v1/sessions/{id}/digest — 生成/重新生成纪要
+#### POST /v1/sessions/{id}/digest — 旧写入地址
 
-- 请求体为空对象 `{}`；任何登录用户可调用（Bearer，不要求 isAdmin）。
-- **仅限已结束的 Session**（整节一次性语义的前提是材料定型）：未 finish 返回 409 `session_not_finished`，不发起 AI 调用（409 在 AI 调用前判定）。
-- 服务端对该 Session 的**全量 transcript** 组装 digest 输入：已归档 records 与 finish 上报的 skipped gaps（`已跳过，该范围未取得文本` 标记行）合并在单一来源时间轴上（startMs 升序，`[startMs–endMs]` 戳）；该 Session 的 Rolling Summary Topics 作为 liveTopics 合并提示随行（可参考、不可盲信，PoC 同语义）。
-- **整节一次性覆盖语义（D22，与 Rolling Summary 的 append-only 相反）**：每次成功 POST 都对全量逐字稿重新生成，并把整份新纪要**覆盖**落库——topics 从 1 起重新编号、旧纪要不保留历史。理由：纪要是对已结束会话的最终交付物，材料不再增长，重新生成是用户主动要求换一版，历史版本没有回查价值；PoC 亦如此（重跑 global pass 即覆写 `report_<sessionId>`）。
-- 201 首次落库；200 覆盖重生成。响应体 `{ digest }`（§7.1 全形态）。
-- 该 Session 没有任何已归档逐字稿记录：409 `no_session_transcript_to_summarize`（与 Rolling Summary 同码同文案），不发起 AI 调用。未知或其他账号的 Session 404（D2）。
-- 失败反馈形态：AI Provider 调用失败/超时/返回不可解析或零可用内容返回 502 `digest_failed`，**不落脏数据**——已有纪要与用量都不出现本次尝试（D16/D18 同口径）。
-- 样例：`api-session-digest-generate`、`api-session-digest-regenerate`、`api-session-digest-read`、`error-digest-unauthorized`、`error-digest-cross-account`、`error-digest-not-finished`、`error-digest-no-transcript`、`error-digest-failed`。
+登录用户可通过该兼容地址触发同一份 Resource 级学习纪要，行为与 [课程学习纪要接口](contract-r3.md#31-post-v1resourcesidsummaries--生成课程总结) 一致，成功返回 `{ summary }`。未知或其他账号的 Session 返回 404。新客户端直接用 Resource 端点。
 
-#### GET /v1/sessions/{id}/digest — 读当前纪要
+#### GET /v1/sessions/{id}/digest — 读取旧会话纪要
 
-- 返回 `{ digest }`（§7.1 全形态）：幂等读，与最近一次落库的文档一致。任何登录用户可调用（Bearer）。
-- 未登录 401；未知或其他账号的 Session 404（D2）；该 Session 从未成功生成过纪要返回 404 `digest_not_generated`（会话存在但纪要未生成，与 D2 的 not_found 是两个码）。
-- 样例：`api-session-digest-read`、`error-digest-read-unauthorized`、`error-digest-read-cross-account`、`error-digest-not-generated`。
+返回已有的 `{ digest }`（§7.1），供旧会话的概览回读。旧实现的「整节一次性」生成、`session_not_finished` 与 `digest_failed` 保留在历史样例中。登录校验、跨账号 404 和未生成时的 `digest_not_generated` 行为保持原样。新的 Resource 级纪要通过 `GET /v1/resources/{id}/summaries` 查询。
 
 #### POST /v1/ai/explain — 选中文本解释（无状态）
 
@@ -265,7 +256,7 @@ GET /v1/usage 的 Usage 在 contract-r4 §6.3 的六键之上追加四个键（�
   | `transcripts` | sessionId | 上述全部 Session 的逐字稿文档 |
   | `sessionInsights` | sessionId | 上述全部 Session 的滚动概览 |
   | `sessionDigests` | sessionId | 上述全部 Session 的学习纪要 |
-  | `summaries` | resourceId（summary.id 为行键） | 该 Resource 的历次课程总结 |
+  | `summaries` | resourceId（summary.id 为行键） | 该 Resource 的当前学习纪要及升级前保留的总结 |
   | `transcriptionTasks` | taskId | 上述全部 Session 的转写任务行（审查修复补入；任务行的临时音频文件——含 D14 为 failed 保留的——随级联删除，见 decisions D23 追加注记） |
 - **usage 不删（D23）**：`GET /v1/usage` 的账目（audioSeconds、summaryCount/summaryInputChars、rollingSummary/digest/explain 各键）原样保留——账目记录的是已经发生且计过的真实消耗，不随资料删除回滚（只记录不计费，D18；无扣减路径）。
 - 成功 200 `{"deleted": true}`：响应体只有这一个键，级联清空的集合不逐项回执。删除后：GET /v1/resources 列表不含该项；GET /v1/resources/{id} 详情 404；被删 Session 的 transcript/overview/digest 读端点 404（`学习记录不存在或无权访问`）；被删 Resource 的 summaries 列表 404；`POST /v1/sources/resolve` 对同 URL 返回 `matched: false`；同 URL 重新收藏按新建处理（201，新 Resource + 新 Source，不与已删 id 产生任何关联）。

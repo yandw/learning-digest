@@ -34,6 +34,7 @@ const META_A = {
 };
 
 function makeElement(id = "") {
+  let text = "";
   const element = {
     id,
     tagName: "",
@@ -45,7 +46,8 @@ function makeElement(id = "") {
     setAttribute(name, value) {
       element.attributes[name] = value;
     },
-    textContent: "",
+    get textContent() { return text; },
+    set textContent(value) { text = value; element.children.length = 0; },
     innerHTML: "",
     disabled: false,
     href: "",
@@ -105,8 +107,8 @@ function makeElement(id = "") {
 
 /**
  * Finds descendants by class name. The mock elements do not implement
- * querySelector, and textContent is a plain property (never derived from
- * children), so assertions walk children recursively instead.
+ * querySelector, and textContent is not derived from
+ * children, so assertions walk children recursively instead.
  */
 function findDescendants(element, className, found = []) {
   for (const child of element.children || []) {
@@ -395,7 +397,7 @@ test("a failed-with-retry report keeps the 纪要 tab enabled", async () => {
 test("without an active Session the 纪要 tab stays enabled", async () => {
   const { report, selectorResults } = loadPanel();
 
-  await report.adoptLatestStoredReport();
+  report.renderReportTab();
 
   const reportTab = selectorResults[".tab"].find((tab) => tab.dataset.tab === "report");
   assert.equal(reportTab.disabled, false);
@@ -463,65 +465,37 @@ test("a new active session retires the previously shown report", async () => {
 
 // --- Startup scan (D7) -------------------------------------------------------
 
-test("panel startup surfaces the most recently generated report", async () => {
+test("restoring a source shows its server report and transcript, ignoring other local reports", () => {
   const { report, elements, selectorResults } = loadPanel({
-    stored: {
-      report_s_old: {
-        sessionId: "s_old",
-        report: REPORT_A,
-        meta: META_A,
-        generatedAtMs: 1000,
-      },
-      report_s_new: {
-        sessionId: "s_new",
-        report: REPORT_B,
-        meta: null,
-        generatedAtMs: 2000,
-      },
-      ytd_settings: { some: "setting" },
-    },
+    stored: { report_s_other: readyArtifact("s_other", REPORT_B) },
   });
-
-  await report.adoptLatestStoredReport();
-
-  assert.match(elements.reportTabBody.innerHTML, /较新的会话/);
-  assert.doesNotMatch(elements.reportTabBody.innerHTML, /课程导论/);
-  assert.equal(elements.reportTabActions.style.display, "flex");
-  // D7 adopts the deliverable (results view, tab bar visible) but 0.1.59 no
-  // longer yanks the tab: the panel opens on 逐字稿 and 纪要 stays one click
-  // away.
+  report.showSourceHistory(sourceHistoryFixture());
+  assert.match(elements.reportTabBody.innerHTML, /课程导论/);
+  assert.doesNotMatch(elements.reportTabBody.innerHTML, /较新的会话/);
+  assert.equal(elements.sessionTranscript.children.length, 1);
   assert.equal(elements.resultsState.style.display, "block");
   assert.equal(elements.tabsNav.style.display, "flex");
-  assert.equal(
-    selectorResults[".tab-panel"].find((panel) => panel.dataset.panel === "report")
-      .classList.contains("active"),
-    false,
-  );
+  assert.equal(selectorResults[".tab-panel"].find((panel) => panel.dataset.panel === "report").classList.contains("active"), false);
+  report.retireSourceHistory();
+  assert.equal(elements.reportTabBody.innerHTML, "");
 });
 
-test("the startup scan leaves the tab idle when nothing is persisted", async () => {
-  const { report, elements } = loadPanel({ stored: {} });
+function sourceHistoryFixture() {
+  return {
+    state: { sessionId: "s_1", status: "ended", transcriptRecords: [{ start: 0, end: 2, text: "历史逐字稿" }] },
+    artifact: readyArtifact("s_1"),
+    overview: REPORT_A.topics,
+    overviewQuotes: REPORT_A.quotes,
+    sessions: [{ id: "s_1", startedAt: "2026-11-25T08:00:00Z" }],
+  };
+}
 
-  await report.adoptLatestStoredReport();
-
+test("the idle report tab has no report before the current source resolves", () => {
+  const { report, elements } = loadPanel();
+  report.renderReportTab();
   assert.equal(elements.reportTabBody.innerHTML, "");
   assert.equal(elements.reportTabActions.style.display, "none");
   assert.match(elements.reportTabHint.textContent, /结束学习后/);
-  assert.equal(elements.reportTabHint.style.display, "flex");
-});
-
-test("an idle render never stacks the welcome state on a surfaced report", async () => {
-  const { report, elements } = loadPanel({
-    stored: { report_s_1: readyArtifact("s_1") },
-  });
-
-  // The scan surfaces the report first; a slower idle render (the startup
-  // race) must not put the welcome state on top of it.
-  await report.adoptLatestStoredReport();
-  report.showSessionMode({ active: false, kind: "none", state: null });
-
-  assert.equal(elements.welcomeState.style.display, "none");
-  assert.equal(elements.resultsState.style.display, "block");
 });
 
 // --- Overview tab (#31): the Session Digest view ------------------------------
@@ -554,14 +528,18 @@ test("the 概览 tab renders Topics and quotes from an adopted report", async ()
   assert.equal(elements.overviewQuotesSection.style.display, "block");
 });
 
-test("the startup scan also feeds the 概览 tab", async () => {
-  const { report, elements } = loadPanel({
-    stored: { report_s_1: readyArtifact("s_1") },
-  });
-
-  await report.adoptLatestStoredReport();
-
-  assert.equal(elements.overviewTopics.children.length, 1);
+test("the saved overview and the current report remain separate tabs", () => {
+  const { report, elements } = loadPanel();
+  const history = sourceHistoryFixture();
+  history.artifact.report = {
+    content: "## 同一份课程纪要\n<script>alert(1)</script>",
+    categories: [{ title: "主题甲", points: ["要点甲"] }, { title: "主题乙", points: ["要点乙"] }],
+  };
+  report.showSourceHistory(history);
+  assert.match(elements.reportTabBody.innerHTML, /同一份课程纪要/);
+  assert.match(elements.reportTabBody.innerHTML, /category-card cat-0[\s\S]*category-card cat-1/);
+  assert.doesNotMatch(elements.reportTabBody.innerHTML, /<script>/);
+  assert.equal(elements.overviewTopics.children.length, REPORT_A.topics.length);
   assert.equal(findDescendants(elements.overviewTopics, "overview-topic-name")[0].textContent, "课程导论");
   assert.equal(elements.overviewEmpty.style.display, "none");
 });
@@ -569,7 +547,7 @@ test("the startup scan also feeds the 概览 tab", async () => {
 test("the 概览 tab shows guidance until a report exists", async () => {
   const { report, elements } = loadPanel();
 
-  await report.adoptLatestStoredReport();
+  report.renderReportTab();
 
   assert.match(elements.overviewEmpty.textContent, /结束一次学习会话后/);
   assert.equal(elements.overviewEmpty.style.display, "block");
@@ -840,7 +818,7 @@ test("the 纪要 tab is wired in sidepanel.html and sidepanel.js", () => {
     /getElementById\("reportRetryBtn"\)\s*\??\.\s*addEventListener\("click", retryReportFromTab\)/,
   );
   assert.match(js, /setupReportTab\(\)/);
-  assert.match(js, /void adoptLatestStoredReport\(\)/);
+  assert.match(js, /action: "getSourceHistory"/);
   // The tab hook feeds every report arrival into the 纪要 tab.
   assert.match(js, /applyReportPayloadToTab\(report, sessionId\)/);
   // The compact fragment's v2 sections (overview card, topic bullets,

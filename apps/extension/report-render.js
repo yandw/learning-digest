@@ -277,7 +277,26 @@ var YTD_REPORT_RENDER = (() => {
     ].join("\n");
   }
 
+  function courseSummaryHtml(report) {
+    const blocks = report.content.split(/\r?\n/).filter((line) => line.trim()).map((line) => {
+      const heading = line.match(/^(#{1,3})\s+(.+)$/);
+      const text = escapeHtml(heading ? heading[2] : line).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      const tag = heading ? "h" + Math.max(2, heading[1].length) : "p";
+      return `<${tag}>${text}</${tag}>`;
+    }).join("\n");
+    const nodes = new Map((report.flowchart?.nodes || []).map((node) => [node.id, node.label]));
+    const edges = (report.flowchart?.edges || []).map((edge) => {
+      const caption = [nodes.get(edge.from), edge.label, nodes.get(edge.to)].filter(Boolean).join(" → ");
+      return `<li>${escapeHtml(caption)}${edge.citation?.quote ? `<blockquote>${escapeHtml(edge.citation.quote)}</blockquote>` : ""}</li>`;
+    }).join("");
+    const chart = edges ? `<section><h3>${escapeHtml(report.flowchart.title)}</h3><ul>${edges}</ul></section>` : "";
+    const citations = (report.citations || []).map((citation) =>
+      `<blockquote>${escapeHtml(citation.quote)}</blockquote>`).join("");
+    return blocks + chart + categoriesHtml(report) + (citations ? `<section><h3>原文引用</h3>${citations}</section>` : "");
+  }
+
   function bodySectionsHtml(report) {
+    if (typeof report?.content === "string") return courseSummaryHtml(report);
     const sections = [
       overviewHtml(report),
       topicsHtml(report),
@@ -341,7 +360,7 @@ var YTD_REPORT_RENDER = (() => {
     .report-header {
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      padding: 20px 0;
+      padding: 20px clamp(8px, 2.5vw, 12px);
       margin-bottom: 20px;
     }
     .report-title {
@@ -653,6 +672,9 @@ var YTD_REPORT_RENDER = (() => {
     const lines = [`# ${reportTitle(meta)}`];
     for (const part of metaLineParts(meta)) {
       lines.push(`- ${part}`);
+    }
+    if (typeof report?.content === "string") {
+      lines.push("", report.content);
     }
     const overview = reportOverview(report);
     if (overview.length > 0) {

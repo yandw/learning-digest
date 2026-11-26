@@ -21,7 +21,9 @@ from .audio_jobs import (
 from .ctx import AppContext
 from .http import read_json_body
 from .routes_auth import CtxDep, CredentialDep
-from .session_digest import generate_digest, get_digest
+from .session_digest import get_digest
+from .errors import not_found_session
+from .summaries import generate_summary
 from .sessions import create_session, find_account_session, finish_session
 from .session_insights import generate_rolling_summary, get_overview
 from .transcript_organization import queue_organization
@@ -163,25 +165,16 @@ def register_sessions_routes(app, ctx: AppContext) -> None:
     def post_session_digest(
         session_id: str, credential: CredentialDep, ctx: CtxDep
     ) -> JSONResponse:
-        # Session Digest generation (contract-r4 §7.2, ticket 6.5): any
-        # logged-in user; the request body is an empty object by contract —
-        # read and ignored like the session-create body (drained by the
-        # async dependency above). One full pass over the finished Session's
-        # transcript; a repeat POST overwrites.
-        #
-        # def, not async: generate_digest is a blocking sync AI/IO pass
-        # (provider call + sanitize); FastAPI runs def routes in the
-        # threadpool, so one slow generation no longer serializes the event
-        # loop for every other request.
+        # Compatibility route for pre-unification callers. It writes the same
+        # Resource summary as the canonical endpoint.
         session = find_account_session(
             store=ctx.store, account_id=credential["accountId"], session_id=session_id
         )
-        result = generate_digest(
-            store=ctx.store,
-            account_id=credential["accountId"],
-            session=session,
-            ai_provider=ctx.ai_provider,
-            now=ctx.now,
+        if session is None:
+            raise not_found_session()
+        result = generate_summary(
+            store=ctx.store, account_id=credential["accountId"], resource_id=session["resourceId"],
+            ai_provider=ctx.ai_provider, now=ctx.now, prompt_version=ctx.config.course_summary_prompt,
         )
         return JSONResponse(status_code=result["status"], content=result["body"])
 

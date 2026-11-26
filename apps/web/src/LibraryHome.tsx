@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, Dropdown, Input, Spin, Tabs } from "antd";
-import { EllipsisOutlined } from "@ant-design/icons";
+import { CustomerServiceOutlined, EllipsisOutlined } from "@ant-design/icons";
 import { buildNoteJumpUrl, formatPosition, noteKindLabel, platformLabel, presentListItem } from "../public/js/library.js";
 import searchIcon from "./assets/library-search.svg";
 import videoIcon from "./assets/source-video.svg";
@@ -189,6 +189,7 @@ export default function LibraryHome({
                 const presented = presentListItem(item);
                 const source = item.sources[0];
                 const isWeb = item.resource.kind === "webpage";
+                const isAudio = item.resource.kind === "audio";
                 const sourceName = presented.platformLabel || [presented.kindLabel, sourceDomain(source)].filter(Boolean).join(" · ");
                 const sourceSummary = source?.platformId === "xiaoyuzhou"
                   ? [sourceName, source.podcastTitle, formatPosition(source.durationMs)].filter(Boolean).join(" · ")
@@ -203,7 +204,8 @@ export default function LibraryHome({
                         onOpen(presented.id);
                       }}>{presented.title}</a>
                       <div className="resource-meta">
-                        <img src={isWeb ? webIcon : videoIcon} alt="" /> {sourceSummary}
+                        {isAudio ? <CustomerServiceOutlined aria-hidden="true" /> : <img src={isWeb ? webIcon : videoIcon} alt="" />}
+                        {sourceSummary}
                       </div>
                     </div>
                     <Dropdown trigger={["click"]} menu={{

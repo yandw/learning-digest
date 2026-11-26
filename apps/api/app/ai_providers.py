@@ -431,6 +431,7 @@ def parse_summary_payload(text: Any) -> dict | None:
         "content": data["content"],
         "citations": citations if isinstance(citations, list) else [],
         **({"flowchart": data["flowchart"]} if "flowchart" in data else {}),
+        **({"categories": data["categories"]} if isinstance(data.get("categories"), list) else {}),
     }
 
 

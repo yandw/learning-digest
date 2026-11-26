@@ -241,7 +241,7 @@ test("summaries cite real archived records and the regeneration covers new mater
   assert.ok(sessions2.has(CATCH_UP_SESSION), "the regeneration covers the catch-up session's new material (user story 29)");
 
   assert.equal(gen1.resourceId, gen2.resourceId, "both generations target the same resource");
-  assert.notEqual(gen1.id, gen2.id, "each generation is its own record (no first-store-wins, §1 exception)");
+  assert.equal(gen1.id, gen2.id, "regeneration replaces the current record");
   assert.ok(gen2.generatedAt > gen1.generatedAt, "the regeneration happens after the first");
   assert.ok(
     gen2.generation.inputChars > gen1.generation.inputChars,
@@ -287,9 +287,8 @@ test("generation targets and timestamps agree with the shared story", () => {
   assert.ok(gen2.generatedAt > gen1.generatedAt, "the regeneration is later");
 });
 
-test("the list and the detail reflect the two generations", () => {
+test("the list and the detail expose only the current generation", () => {
   const summarySamples = loadExamples("summary-examples.json").samples;
-  const gen1 = sampleById(summarySamples, "api-summary-generate-bilibili").response.body.summary;
   const gen2 = sampleById(summarySamples, "api-summary-generate-after-catch-up").response.body.summary;
 
   // Detail: the bare read of a generated summary returns the identical body.
@@ -301,14 +300,14 @@ test("the list and the detail reflect the two generations", () => {
     "the detail view is the stored summary, unchanged from the generation response",
   );
 
-  // List: newest first, projections match the generations.
+  // The list projection exposes the current generation.
   const list = sampleById(summarySamples, "api-summaries-list").response.body.summaries;
   assert.deepEqual(
     list.map((s) => s.id),
-    [gen2.id, gen1.id],
-    "the list orders generations by generatedAt descending",
+    [gen2.id],
+    "the list exposes exactly one current generation",
   );
-  for (const [item, gen] of [[list[0], gen2], [list[1], gen1]]) {
+  for (const [item, gen] of [[list[0], gen2]]) {
     assert.equal(item.resourceId, gen.resourceId, `${item.id}: list item resourceId matches`);
     assert.equal(item.generatedAt, gen.generatedAt, `${item.id}: list item generatedAt matches`);
     assert.deepEqual(item.generation, gen.generation, `${item.id}: list item generation metadata matches`);
@@ -466,8 +465,8 @@ test("contract-r3.md, decisions.md and the prompt template list the round-3 anch
   ]) {
     assert.ok(r3.includes(token), `contract-r3.md must define ${token}`);
   }
-  // The doc states the input scope and the record-per-generation rule.
-  for (const token of ["未学完", "每次被接受的请求创建一条新记录", "来源时间轴"]) {
+  // The doc states the input scope and the current-record replacement rule.
+  for (const token of ["未学完", "生成成功后替换当前纪要", "来源时间轴"]) {
     assert.ok(r3.includes(token), `contract-r3.md must state ${token}`);
   }
 

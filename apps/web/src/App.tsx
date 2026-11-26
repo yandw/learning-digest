@@ -296,12 +296,7 @@ function LearningLibrary({ runtime }: { runtime: LearningRuntime }) {
     refresh();
   };
 
-  const showSummary = async (id: string) => {
-    const pending = runtime.library.showSummary(id);
-    setLibraryState(runtime.library.getState());
-    await pending;
-    refresh();
-  };
+
 
   const armDelete = async (id: string, surface: "list" | "detail") => {
     const pending = runtime.library.deleteClick(id, surface);
@@ -482,7 +477,7 @@ function LearningLibrary({ runtime }: { runtime: LearningRuntime }) {
               ) : usage?.audioText ? (
                 <dl className="usage-totals">
                   <dt>累计转写</dt><dd>{usage.audioText}</dd>
-                  <dt>课程总结</dt><dd>{usage.summaryCount} 次</dd>
+                  <dt>学习纪要</dt><dd>{usage.summaryCount} 次</dd>
                   <dt>总结输入</dt><dd>{usage.summaryInputChars} 字符</dd>
                   <dt>更新时间</dt><dd>{usage.updatedText}</dd>
                 </dl>
@@ -553,8 +548,7 @@ function LearningLibrary({ runtime }: { runtime: LearningRuntime }) {
               onBack={backToList}
               onRetitle={retitle}
               onGenerate={generateSummary}
-              onShowSummary={showSummary}
-              onReadSessionDigest={runtime.library.readSessionDigest}
+              onReadSessionOverview={runtime.library.readSessionOverview}
               onDelete={() => void armDelete(libraryState.detail.resource.id, "detail")}
             />
           </div>
@@ -591,7 +585,7 @@ function LearningLibrary({ runtime }: { runtime: LearningRuntime }) {
         onOk={() => void confirmDelete()}
         onCancel={cancelDelete}
       >
-        <p>将同时删除该资料的逐字稿、笔记与课程总结，此操作不可撤销。</p>
+        <p>将同时删除该资料的逐字稿、笔记与学习纪要，此操作不可撤销。</p>
       </Modal>
     </Layout>
   );

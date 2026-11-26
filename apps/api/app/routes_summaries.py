@@ -42,7 +42,7 @@ def register_summaries_routes(app, ctx: AppContext) -> None:
     async def get_resource_summaries(
         resource_id: str, credential: CredentialDep, ctx: CtxDep
     ) -> JSONResponse:
-        # Historical generations, newest first (contract-r3 §3.2).
+        # A single current summary, projected as a list for existing clients.
         result = list_summaries(
             store=ctx.store, account_id=credential["accountId"], resource_id=resource_id
         )

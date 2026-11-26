@@ -860,6 +860,65 @@ async function resolveSourceForTab({ target, requireIdentity = true }) {
   };
 }
 
+async function readSourceHistory(target, resolved = null) {
+  resolved ??= await resolveSourceForTarget(target);
+  if (!resolved.ok || !resolved.source?.id || !resolved.resource?.id) return resolved;
+  const settings = await getSettings();
+  const credential = await readStoredAuthCredential();
+  const get = async (path) => {
+    const outcome = await callPanelAiRoute({ credential,
+      url: YTD_AUTH_GATE.buildApiUrl(settings.apiBaseUrl, path), method: "GET" });
+    if (outcome.kind === "unauthorized") await handleCredentialsInvalidated("unauthorized");
+    return outcome;
+  };
+  const detail = await get(`/v1/resources/${encodeURIComponent(resolved.resource.id)}`);
+  if (detail.kind !== "ok" || !Array.isArray(detail.data?.sessions)) {
+    return { ok: false, message: detail.message || "无法读取学习历史，请稍后重试。" };
+  }
+  const recorded = detail.data.sessions.filter((session) =>
+    session.sourceId === resolved.source.id && session.transcript?.recordCount > 0);
+  const sessions = recorded.filter((session) => session.status === "finished");
+  return { ...resolved, sessions, hasArchive: recorded.length > 0, notes: detail.data.notes ?? [], get };
+}
+
+async function handleGetSourceHistory({ tabId, url, sessionId }) {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab || tab.url !== url) return { ok: false };
+  const target = collectTargetFromTab(tab);
+  if (!target?.identity) return { ok: true };
+  const { get, sessions, hasArchive, notes, resource, source, ...result } = await readSourceHistory(target);
+  if (!sessions?.length) return hasArchive ? { ok: false, message: "正在保存上一次学习记录，请稍后重试。" } : result;
+  const session = sessionId ? sessions.find((entry) => entry.id === sessionId) : sessions[0];
+  if (!session) return { ok: false, message: "找不到该来源的学习会话。" };
+  const [transcript, summary, overviewResult, legacyDigest] = await Promise.all([
+    get(YTD_SESSION_ARCHIVE.transcriptPath(session.id)),
+    readCourseSummary({ resourceId: resource.id, get }),
+    get(YTD_PANEL_AI.overviewPath(session.id)),
+    get(YTD_PANEL_AI.digestPath(session.id)),
+  ]);
+  const view = YTD_SESSION_ARCHIVE.parseTranscriptView(transcript.data);
+  if (transcript.kind !== "ok" || !view || view.sessionId !== session.id || view.sourceId !== source.id) {
+    return { ok: false, message: "无法读取历史逐字稿。" };
+  }
+  const artifact = summary?.report ? { sessionId: session.id, report: summary.report,
+    meta: { title: resource.title, generatedAtMs: Date.parse(summary.report.generatedAt) } } : null;
+  const oldDigest = YTD_PANEL_AI.parseDigest(legacyDigest.data);
+  const oldOverview = oldDigest && YTD_PANEL_AI.digestToReportArtifact({ digest: oldDigest, sessionId: session.id }).report;
+  const rollingTopics = YTD_PANEL_AI.overviewLiveTopics(YTD_PANEL_AI.parseOverview(overviewResult.data));
+  return {
+    ok: true,
+    history: {
+      tabId, url, artifact, source, resourceId: resource.id,
+      sessions: sessions.map(({ id, startedAt }) => ({ id, startedAt })),
+      state: { sessionId: session.id, resourceTitle: resource.title, status: "ended",
+        transcriptOrigin: view.origin, transcriptRecords: YTD_SESSION_ARCHIVE.transcriptViewToTranscriptRecords(view) },
+      overview: rollingTopics.length ? rollingTopics : oldOverview?.topics ?? [],
+      overviewQuotes: rollingTopics.length ? [] : oldOverview?.quotes ?? [],
+      notes: notes.map((note) => libraryNoteForPanel(note, session.id, source.id, resource.title)).reverse(),
+    },
+  };
+}
+
 // --- Library notes (P12, #61) ----------------------------------------------
 
 /**
@@ -1031,14 +1090,14 @@ async function resolveCourseNoteSession(sessionId, connection) {
   const missing = { ok: false, message: "请先打开一门已收藏的课程，再写笔记。" };
   if (typeof sessionId !== "string" || !sessionId) return missing;
   const snapshot = await YTD_SESSION_PERSISTENCE.loadSessionSnapshot(chrome.storage.local, sessionId);
-  if (!snapshot?.serverSessionId) return missing;
+  const serverSessionId = snapshot?.serverSessionId || sessionId;
   const { settings, credential } = connection ?? {
     settings: await getSettings(),
     credential: await readStoredAuthCredential(),
   };
   const url = YTD_AUTH_GATE.buildApiUrl(
     settings.apiBaseUrl,
-    YTD_SESSION_ARCHIVE.transcriptPath(snapshot.serverSessionId),
+    YTD_SESSION_ARCHIVE.transcriptPath(serverSessionId),
   );
   if (!url || !credential) return { ok: false, message: "请先关联学习库账号，再保存笔记。" };
 
@@ -1058,8 +1117,8 @@ async function resolveCourseNoteSession(sessionId, connection) {
     return { ok: false, message: result.message };
   }
   const { view } = result;
-  if (view.sessionId !== snapshot.serverSessionId || !view.resourceId || !view.sourceId) return missing;
-  let title = snapshot.resourceTitle || snapshot.title;
+  if (view.sessionId !== serverSessionId || !view.resourceId || !view.sourceId) return missing;
+  let title = snapshot?.resourceTitle || snapshot?.title;
   if (!title) {
     // Older snapshots may predate the bridge's title event.
     const detailUrl = YTD_AUTH_GATE.buildApiUrl(settings.apiBaseUrl, `/v1/resources/${encodeURIComponent(view.resourceId)}`);
@@ -1306,13 +1365,14 @@ async function handleCollectLearningTarget({ tabId } = {}) {
  * no-op; the seek itself rides the same bridge command the Session-view
  * 从头开始 button uses.
  */
-async function handleSeekLearningTarget({ tabId, positionMs } = {}) {
+async function handleSeekLearningTarget({ tabId, positionMs, url } = {}) {
   const position = Number(positionMs);
   if (!Number.isInteger(tabId) || !Number.isFinite(position) || position < 0) {
     return { success: false, error: "定位参数无效。" };
   }
   try {
-    await chrome.tabs.get(tabId);
+    const tab = await chrome.tabs.get(tabId);
+    if (url && tab.url !== url) return { success: false, error: "课程页面已切换。" };
   } catch (_error) {
     return { success: false, error: "目标标签页已关闭。" };
   }
@@ -2116,6 +2176,11 @@ async function handleStartLearningForTarget({ tabId } = {}) {
       error: resolution.message || "来源解析失败，请稍后重试。",
     };
   }
+  if (target.identity && !needsLearningFavorite(target, resolution)) {
+    const history = await readSourceHistory(target, resolution);
+    if (!history.ok) return { success: false, error: history.message };
+    if (history.hasArchive) return { success: false, error: "该来源已有逐字稿，请打开原视频查看学习记录或继续播放。" };
+  }
   if (needsLearningFavorite(target, resolution)) {
     // Favorite network failure / 401 (the P7 handoff ran inside the
     // core) / unconfigured / the 已收藏-无学习源 inconsistency: the
@@ -2507,15 +2572,17 @@ async function fetchSessionOverview(context) {
  * append-only timeline — a failed or quiet tick touches nothing locally,
  * and the next check retries. D21 semantics live server-side.
  */
-async function maybeRunTopicTick(context) {
-  if (context.ended || context.summaryInFlight) return;
+async function maybeRunTopicTick(context, { finish = false } = {}) {
+  if ((!finish && context.ended) || context.summaryInFlight) return;
+  if (finish && (context.overview?.length || !context.state.transcriptRecords?.length ||
+      YTD_SESSION_PIPELINE.allSegmentsFailed(context.state))) return;
   const settings = await getSettings();
   const due = YTD_PANEL_AI.isRollingSummaryDue({
     state: context.state,
     cursorSeconds: context.summaryCursorSeconds ?? 0,
     intervalMinutes: settings.summaryIntervalMinutes,
   });
-  if (!due) return;
+  if (!finish && !due) return;
 
   context.summaryInFlight = true;
   try {
@@ -2533,7 +2600,10 @@ async function maybeRunTopicTick(context) {
     });
     if (outcome.kind === "ok") {
       const overview = YTD_PANEL_AI.parseOverview(outcome.data);
-      if (overview) await adoptSessionOverview(context, overview);
+      if (overview) {
+        if (finish || context.ended) context.overview = YTD_PANEL_AI.overviewLiveTopics(overview);
+        else await adoptSessionOverview(context, overview);
+      }
       return;
     }
     if (outcome.kind === "unauthorized") {
@@ -2578,69 +2648,39 @@ function startSummaryTimer(context) {
  * @param {{serverSessionId: string|null, localSessionId: string, state: object, meta: object|null}} input
  * @returns {Promise<{report: object, persisted: boolean}>}
  */
-async function produceSessionDigest({ serverSessionId, localSessionId, state, meta }) {
-  if (!serverSessionId) {
-    return {
-      report: { error: "该会话没有服务端会话标识，无法生成纪要。" },
-      persisted: false,
-    };
-  }
-  // The honest no-material skip, decided locally exactly like the retired
-  // local pass: no archived records (and nothing but failure markers) means
-  // the server would 409 — the panel shows the 未捕获到逐字稿 hint instead.
-  const records = state?.transcriptRecords || [];
-  if (records.length === 0 || YTD_SESSION_PIPELINE.allSegmentsFailed(state)) {
+async function readCourseSummary({ resourceId, get }) {
+  const listed = await get(`/v1/resources/${encodeURIComponent(resourceId)}/summaries`);
+  const id = listed.data?.summaries?.[0]?.id;
+  if (!id) return null;
+  const current = await get(`/v1/summaries/${encodeURIComponent(id)}`);
+  const summary = current.data?.summary;
+  return current.kind === "ok" && typeof summary?.content === "string" ? { report: summary } : null;
+}
+
+async function requestCourseSummary({ resourceId, serverSessionId, state, meta }) {
+  if (state && (!state.transcriptRecords?.length || YTD_SESSION_PIPELINE.allSegmentsFailed(state))) {
     return { report: { skipped: "noTranscript" }, persisted: false };
   }
   const settings = await getSettings();
   const credential = await readStoredAuthCredential();
-  const apiUrl = YTD_AUTH_GATE.buildApiUrl(
-    settings.apiBaseUrl,
-    YTD_PANEL_AI.digestPath(serverSessionId),
-  );
-  const outcome = await callPanelAiRoute({
-    settings,
-    credential,
-    url: apiUrl,
-    method: "POST",
-    body: {},
-  });
-  if (outcome.kind === "unauthorized") {
-    await handleCredentialsInvalidated("unauthorized");
-    return { report: { error: outcome.message }, persisted: false };
+  const request = async (path, method, body) => {
+    const result = await callPanelAiRoute({ credential, method, body,
+      url: YTD_AUTH_GATE.buildApiUrl(settings.apiBaseUrl, path) });
+    if (result.kind === "unauthorized") await handleCredentialsInvalidated("unauthorized");
+    return result;
+  };
+  if (!resourceId && serverSessionId) {
+    const view = await request(YTD_SESSION_ARCHIVE.transcriptPath(serverSessionId), "GET");
+    resourceId = view.data?.resourceId;
   }
-  if (outcome.kind === "noTranscript") {
-    return { report: { skipped: "noTranscript" }, persisted: false };
+  if (!resourceId) return { report: { error: "无法确定课程资料，请重新打开课程。" }, persisted: false };
+  const outcome = await request(`/v1/resources/${encodeURIComponent(resourceId)}/summaries`, "POST", {});
+  if (outcome.code === "no_transcript_to_summarize") return { report: { skipped: "noTranscript" }, persisted: false };
+  const summary = outcome.data?.summary;
+  if (outcome.kind !== "ok" || typeof summary?.content !== "string") {
+    return { report: { error: outcome.message || "服务端返回的纪要无法识别，请重试。" }, persisted: false };
   }
-  if (outcome.kind !== "ok") {
-    return { report: { error: outcome.message }, persisted: false };
-  }
-  const digest = YTD_PANEL_AI.parseDigest(outcome.data);
-  if (!digest) {
-    return {
-      report: { error: "服务端返回的纪要无法识别，请重试。" },
-      persisted: false,
-    };
-  }
-  try {
-    const artifact = YTD_PANEL_AI.digestToReportArtifact({
-      digest,
-      sessionId: localSessionId,
-    });
-    // Meta rides along when known (#30): the report header needs it, and
-    // the generated-at stamp (0.1.38) joins it so the header shows when the
-    // digest was built. A failed pass persists nothing, so a retry
-    // reconstructs instead.
-    if (meta) artifact.meta = { ...meta, generatedAtMs: artifact.generatedAtMs };
-    const storageKey = `${YTD_REPORT_RENDER.REPORT_STORAGE_KEY_PREFIX}${localSessionId}`;
-    await chrome.storage.local.set({ [storageKey]: artifact });
-    return { report: artifact.report, persisted: true };
-  } catch (error) {
-    // Persistence must never break the end flow: the panel still gets a
-    // renderable payload.
-    console.error("[Learning Digest] landing the digest failed:", error?.message || error);
-    return { report: { error: error?.message || String(error) }, persisted: false };
-  }
+  return { report: { ...summary, ...(meta ? { viewMeta: { ...meta, generatedAtMs: Date.parse(summary.generatedAt) } } : {}) }, persisted: true };
 }
 
 // ============================================================
@@ -2710,7 +2750,11 @@ async function openPanelQuietly(tab) {
  * the only available signal — same tab means same course there.
  */
 function isSameCourse(context, url, tabId) {
-  if (context.sourceUrl) return context.sourceUrl === url;
+  if (context.sourceUrl) {
+    if (context.sourceUrl === url) return true;
+    const extract = YTD_PLATFORM_VIDEO_ID.extractVideoIdentity;
+    return !!(extract(context.sourceUrl) && extract(url)) && !YTD_LEARNING_START.didLearningSourceSwitch(context.sourceUrl, url, extract);
+  }
   return context.tabId === tabId;
 }
 
@@ -2812,6 +2856,11 @@ async function handleActionClicked(tab) {
   // Ticket 5.6 (#95): the tab title rides along so a start-flow auto-favorite
   // (an unmatched page) collects a titled Resource like the panel's collect
   // entry does — the bridge's document title still wins when it reported one.
+  const target = collectTargetFromTab(tab);
+  if (target?.identity) {
+    const history = await readSourceHistory(target);
+    if (!history.ok || history.hasArchive) return;
+  }
   const result = await handleStartLearning({
     url: tab.url,
     tabId: tab.id,
@@ -2869,7 +2918,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.action === "getNotes") {
     // Get all saved notes
-    handleGetNotes(message.videoId)
+    handleGetNotes(message.videoId, message.history)
       .then(sendResponse)
       .catch((err) => sendResponse({ success: false, error: err.message }));
     return true;
@@ -3081,6 +3130,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message.action === "generateCourseSummary") {
+    requestCourseSummary({ resourceId: message.resourceId }).then(sendResponse).catch(() => sendResponse({ report: { error: "生成纪要失败，请重试。" } }));
+    return true;
+  }
+
+  if (message.action === "getSourceHistory") {
+    handleGetSourceHistory(message).then(sendResponse).catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+
   if (message.action === "clearSessionRecord") {
     handleClearSessionRecord(message)
       .then(sendResponse)
@@ -3256,6 +3315,7 @@ async function cacheSavedLibraryNote(saved, credential, { videoId, videoTitle, c
   const note = {
     id: saved.id,
     libraryAccount: credential.accountId || credential.email,
+    sourceId: saved.sourceId,
     videoId,
     videoTitle: typeof videoTitle === "string" ? videoTitle.slice(0, 500) : "未命名课程",
     channelName: typeof channelName === "string" ? channelName.slice(0, 300) : "",
@@ -3293,12 +3353,39 @@ async function saveNoteToStorage(note) {
 /**
  * Gets notes from storage, optionally filtered by session ID
  */
-async function handleGetNotes(videoId) {
+function libraryNoteForPanel(note, videoId, sourceId, title) {
+  const seconds = Number.isFinite(note.positionMs) ? note.positionMs / 1000 : null;
+  return { ...note, libraryAccount: true,
+    videoId: sourceId && note.sourceId === sourceId ? videoId : null, videoTitle: title,
+    timestampSeconds: seconds, timestamp: seconds === null ? "" : YTD_SPEECH_TRANSCRIPTION.formatTimestamp(seconds) };
+}
+
+async function handleGetNotes(videoId, history) {
   try {
     const result = await chrome.storage.local.get("ytd_notes");
     const credential = await readStoredAuthCredential();
     const account = credential?.accountId || credential?.email;
     let notes = (result.ytd_notes || []).filter((note) => !note.libraryAccount || note.libraryAccount === account);
+
+    if (credential && (history?.resourceId || !videoId)) {
+      const settings = await getSettings();
+      const path = history?.resourceId ? `/v1/resources/${encodeURIComponent(history.resourceId)}` : "/v1/notes";
+      const outcome = await callPanelAiRoute({ credential, method: "GET", url: YTD_AUTH_GATE.buildApiUrl(settings.apiBaseUrl, path) });
+      if (outcome.kind === "unauthorized") {
+        await handleCredentialsInvalidated("unauthorized");
+        return { success: false };
+      }
+      if (outcome.kind === "ok" && Array.isArray(outcome.data?.notes)) {
+        const cached = new Map(notes.map((note) => [note.id, note]));
+        const serverNotes = outcome.data.notes.map((note) => {
+          const local = cached.get(note.id);
+          return libraryNoteForPanel(note, videoId || local?.videoId, history?.sourceId || local?.sourceId,
+            outcome.data.resource?.title || local?.videoTitle || "学习笔记");
+        });
+        return { success: true, notes: history ? serverNotes.reverse() : [...serverNotes, ...notes.filter((note) => !note.libraryAccount)] };
+      }
+      if (history) return { success: false };
+    }
 
     if (videoId) {
       notes = notes.filter((n) => n.videoId === videoId);
@@ -3335,7 +3422,7 @@ globalThis.__YTD_TRANSLATION_TESTING__ = {
   handleExplainSelection,
   maybeRunTopicTick,
   fetchSessionOverview,
-  produceSessionDigest,
+  requestCourseSummary,
   handleRegenerateReport,
   // Session capture orchestration (provider-aware start gate, resume
   // settlement of interrupted Segments) — see tests/background-capture.test.js.
@@ -3351,6 +3438,7 @@ globalThis.__YTD_TRANSLATION_TESTING__ = {
   handleForceTranscribe,
   handleArchiveCaptionsNow,
   handleGetSessionState,
+  handleGetSourceHistory,
   handleClearSessionRecord,
   handleRestartFromBeginning,
   handleActionClicked,
@@ -5361,15 +5449,17 @@ async function endActiveSession(context, { reason, report = true } = {}) {
     };
     const reportTitle = context.pageTitle || context.state.title || context.state.resourceTitle;
     if (reportTitle) reportMeta.title = reportTitle;
-    reportPayload = (
-      await produceSessionDigest({
+    const [result] = await Promise.all([
+      requestCourseSummary({
         serverSessionId: context.serverSessionId,
-        localSessionId: context.state.sessionId,
         state: context.state,
         meta: reportMeta,
-      })
-    ).report;
-    broadcastSession(context.state, { report: reportPayload });
+      }),
+      maybeRunTopicTick(context, { finish: true }),
+    ]);
+    reportPayload = result.report;
+    broadcastSession(context.state, { report: reportPayload, overview: context.overview });
+
   } else {
     broadcastSession(context.state);
   }
@@ -5704,9 +5794,8 @@ async function handleRegenerateReport(message) {
   const meta =
     stored?.[storageKey]?.meta ||
     reconstructReportMeta(sessionId, state);
-  const { report } = await produceSessionDigest({
+  const { report } = await requestCourseSummary({
     serverSessionId: state.serverSessionId,
-    localSessionId: sessionId,
     state,
     meta,
   });
@@ -5738,8 +5827,7 @@ async function handleGetSessionState() {
  * Removes one ended Session's persisted state — snapshot plus the
  * `report_<sessionId>` artifact — so its transcript and 纪要 stop surfacing
  * (the panel's 清除记录 button). The report artifact must go with the
- * snapshot: without it the D7 startup scan would re-adopt the report and
- * repopulate the panel on the next open.
+ * snapshot so the ended local view and its report are cleared together.
  *
  * The ACTIVE Session is refused: the learner ends that one with 结束学习
  * first, so an accidental click can never tear down a running capture.

@@ -123,6 +123,40 @@ test("action click on a recognized learning page starts the Session", async () =
   assert.equal(start.mode, "video");
 });
 
+test("reopening a saved video reads the same Source's artifacts without starting capture", async () => {
+  const video = { id: 7, windowId: 1, url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" };
+  const sourceId = RESOLVE_MATCHED_BODY.source.id;
+  const sessionId = "ses_01JABC0033";
+  const startedAt = "2026-11-25T08:00:00Z";
+  const { fetchImpl, v1Calls } = apiFetch({
+    resourceDetail: { sessions: [
+      { id: "other", sourceId: "another-source", status: "finished", transcript: { recordCount: 2 } },
+      { id: sessionId, sourceId, startedAt, status: "finished", transcript: { recordCount: 1 } },
+    ], notes: [{ id: "note_1", text: "已保存的笔记", sourceId, positionMs: 1500 }] },
+    transcripts: [{ status: 200, body: { sessionId, sourceId, sessionStatus: "finished", origin: "captions",
+      records: [{ startMs: 1000, endMs: 2000, text: "归档字幕" }], gaps: [], pending: [], failed: [] } }],
+    overviews: [{ status: 200, body: OVERVIEW_BODY }],
+  });
+  const sentMessages = [];
+  const tabMessages = [];
+  const helpers = loadBackgroundHelpers({ stored: CREDENTIAL_STORE, settings: baseSettings(), fetchImpl,
+    tabsGet: async () => video, sentMessages, tabMessages });
+
+  await helpers.handleActionClicked(video);
+  assert.equal((await helpers.handleGetSessionState()).active, false);
+  assert.equal((await helpers.handleStartLearningForTarget({ tabId: video.id })).success, false);
+  const recovered = await helpers.handleGetSourceHistory({ tabId: video.id, url: video.url });
+  assert.equal(recovered.history.state.sessionId, sessionId);
+  assert.equal(recovered.history.state.transcriptRecords[0].text, "归档字幕");
+  assert.equal(recovered.history.notes[0].text, "已保存的笔记");
+  assert.equal(recovered.history.artifact.sessionId, sessionId);
+  assert.equal(recovered.history.overview.length, 1);
+  assert.equal((await helpers.handleGetSourceHistory({ tabId: video.id, url: video.url, sessionId: "other" })).ok, false);
+  assert.ok(!sentMessages.some((message) => message.action === "captureStart"));
+  assert.ok(!tabMessages.some((entry) => entry.message.action === "getYouTubeCaptions"));
+  assert.ok(!v1Calls.some((call) => call.method === "POST" && call.path !== "/v1/sources/resolve"));
+});
+
 test("action click on a live page arms the offscreen wallclock cut", async () => {
   const sentMessages = [];
   const { handleActionClicked, handleGetSessionState } = loadBackgroundHelpers({
@@ -1141,9 +1175,9 @@ test("a captureEnded notice auto-ends the active Session and broadcasts the reas
       message.action === "sessionUpdate" && message.state?.status === "ended",
   );
   assert.ok(ended, "the end broadcast reaches the panel");
-  assert.deepEqual(ended.report, MAPPED_DIGEST_REPORT);
+  assert.equal(ended.report.content, COURSE_SUMMARY.content);
   assert.equal(
-    api.v1Calls.filter((call) => call.path.endsWith("/digest")).length,
+    api.v1Calls.filter((call) => call.path.endsWith("/summaries") && call.method === "POST").length,
     1,
     "exactly one digest POST over what exists",
   );
@@ -1152,8 +1186,8 @@ test("a captureEnded notice auto-ends the active Session and broadcasts the reas
   await fireSummaryCheck();
   assert.equal(
     api.v1Calls.filter((call) => call.path.endsWith("/rolling-summary")).length,
-    0,
-    "an ended Session never ticks again",
+    1,
+    "ends with one saved overview and never ticks again",
   );
   const updatesBefore = sentMessages.filter(
     (message) => message.action === "sessionUpdate",
@@ -1195,7 +1229,7 @@ test("captureEnded on a Session with no Transcript skips the digest without cras
 
   assert.equal(helpers.readStored(`ytd_session_${sessionId}`).status, "ended");
   assert.equal(
-    api.v1Calls.filter((call) => call.path.endsWith("/digest")).length,
+    api.v1Calls.filter((call) => call.path.endsWith("/summaries") && call.method === "POST").length,
     0,
     "no digest POST without an archived Transcript (the server would 409)",
   );
@@ -1225,20 +1259,13 @@ test("captureEnded on a Session with no Transcript skips the digest without cras
 
 // The digest→report mapping the panel and report page consume: the five
 // fixed keys, the server's millisecond timeline converted to panel seconds.
-const MAPPED_DIGEST_REPORT = {
-  overview: ["这节课围绕三个核心概念展开。", "课后练习比听课更重要。"],
-  topics: [
-    {
-      start: 0,
-      end: 900,
-      title: "导论",
-      bullets: ["课程目标与学习方法。", "三个核心概念的关系。"],
-      summary: "老师介绍了课程目标。",
-    },
-  ],
-  categories: [{ title: "学习方法", points: ["先练习再核对。", "错题要复盘。"] }],
-  quotes: [{ start: 30, text: "学习是一场旅程。" }],
-  todos: ["完成课后练习"],
+const COURSE_SUMMARY = {
+  id: "sum_current01JABC0001",
+  resourceId: "res_01JABC0001",
+  content: "## 学习方法\n先练习再核对。",
+  categories: [{ title: "学习方法", points: ["先练习再核对。"] }],
+  citations: [],
+  generatedAt: "2026-11-10T11:20:00Z",
 };
 
 // Ends the seeded capture through the real resume path, like a learner
@@ -1248,7 +1275,7 @@ async function resumeAndEnd(helpers) {
   return helpers.handleEndLearning();
 }
 
-test("ending a Session POSTs digest once, persists the mapped artifact and broadcasts it", async () => {
+test("ending a Session POSTs one canonical summary and broadcasts it without a local copy", async () => {
   const sentMessages = [];
   const sessionId = "s_report";
   const pointer = capturePointer(sessionId);
@@ -1269,28 +1296,20 @@ test("ending a Session POSTs digest once, persists the mapped artifact and broad
   assert.equal(result.success, true);
   // D22: the digest POST happens after the §3.2 finish, against the server
   // Session, with an empty body and the linked credential.
-  const digestCalls = api.v1Calls.filter((call) => call.path.endsWith("/digest"));
+  const digestCalls = api.v1Calls.filter((call) => call.path.endsWith("/summaries") && call.method === "POST");
   assert.equal(digestCalls.length, 1, "exactly one digest POST");
   assert.deepEqual(digestCalls[0].body, {});
   const finishes = api.v1Calls.filter((call) => call.path.endsWith("/finish"));
   assert.equal(finishes.length, 1);
   assert.equal(
     digestCalls[0].path,
-    "/v1/sessions/ses_01JABC0033/digest",
-    "the digest POST targets the server Session",
+    "/v1/resources/res_01JABC0001/summaries",
+    "the digest POST targets the canonical Resource endpoint",
   );
 
-  const stored = helpers.readStored(`report_${sessionId}`);
-  assert.ok(stored, "the report artifact is persisted under report_<sessionId>");
-  assert.equal(stored.sessionId, sessionId);
-  assert.deepEqual(stored.report, MAPPED_DIGEST_REPORT);
-  assert.equal(stored.generatedAtMs, Date.parse("2026-11-10T11:20:00Z"));
-  // Artifact meta (#30): captured from the ending capture context.
-  assert.equal(stored.meta.startedAtMs, pointer.startedAtMs);
-  assert.equal(typeof stored.meta.endedAtMs, "number");
-  assert.equal(stored.meta.kind, "replay");
-  assert.equal(stored.meta.platformId, "xiaoe-tech");
-  assert.equal(stored.meta.generatedAtMs, stored.generatedAtMs);
+  assert.equal(helpers.readStored(`report_${sessionId}`), undefined);
+  assert.equal(result.report.viewMeta.startedAtMs, pointer.startedAtMs);
+  assert.equal(result.report.viewMeta.generatedAtMs, Date.parse(COURSE_SUMMARY.generatedAt));
   // The server Session id rides the ended snapshot so a retry can target the
   // digest again after a worker restart.
   assert.equal(
@@ -1307,7 +1326,7 @@ test("ending a Session POSTs digest once, persists the mapped artifact and broad
     (message) => message.action === "sessionUpdate" && message.report,
   );
   assert.ok(update, "the end broadcast carries the report");
-  assert.deepEqual(update.report, MAPPED_DIGEST_REPORT);
+  assert.equal(update.report.content, COURSE_SUMMARY.content);
   assert.equal(update.state.status, "ended");
 });
 
@@ -1341,7 +1360,7 @@ test("a digest failure presents the server envelope verbatim, persists nothing a
   const result = await resumeAndEnd(helpers);
 
   assert.equal(result.success, true, "the end itself still succeeds");
-  assert.equal(api.v1Calls.filter((call) => call.path.endsWith("/digest")).length, 1);
+  assert.equal(api.v1Calls.filter((call) => call.path.endsWith("/summaries") && call.method === "POST").length, 1);
   assert.equal(
     helpers.readStored(`report_${sessionId}`),
     undefined,
@@ -1382,7 +1401,7 @@ test("a 401 digest routes the P7 credentials-invalidated path and reports the en
   assert.ok(authState, "the panel re-gates");
 });
 
-test("regenerateReport re-POSTs the digest for the ended Session, persists and broadcasts again", async () => {
+test("regenerateReport retries the canonical summary for the ended Session", async () => {
   const sentMessages = [];
   const sessionId = "s_retry";
   const api = apiFetch({
@@ -1417,17 +1436,15 @@ test("regenerateReport re-POSTs the digest for the ended Session, persists and b
 
   assert.equal(retried.success, true);
   assert.equal(retried.sessionId, sessionId);
-  assert.deepEqual(retried.report, MAPPED_DIGEST_REPORT);
-  const stored = helpers.readStored(`report_${sessionId}`);
-  assert.ok(stored, "the retried digest persists the artifact");
-  assert.deepEqual(stored.report, MAPPED_DIGEST_REPORT);
+  assert.equal(retried.report.content, COURSE_SUMMARY.content);
+  assert.equal(helpers.readStored(`report_${sessionId}`), undefined);
   const updates = sentMessages.filter(
     (message) => message.action === "sessionUpdate" && message.report,
   );
   assert.equal(updates.length, 2, "the retried report is broadcast again");
-  assert.deepEqual(updates[1].report, MAPPED_DIGEST_REPORT);
+  assert.equal(updates[1].report.content, COURSE_SUMMARY.content);
   assert.equal(
-    api.v1Calls.filter((call) => call.path.endsWith("/digest")).length,
+    api.v1Calls.filter((call) => call.path.endsWith("/summaries") && call.method === "POST").length,
     2,
     "the retry is a second digest POST",
   );
@@ -1466,15 +1483,9 @@ test("a retried digest reconstructs artifact meta from the Session id and Transc
 
   const retried = await helpers.handleRegenerateReport({});
   assert.equal(retried.success, true);
-  const stored = helpers.readStored(`report_${sessionId}`);
-  assert.ok(stored, "the retried digest persists the artifact");
-  // The Session id decodes back to the wall-clock start.
-  assert.equal(stored.meta.startedAtMs, startMs);
-  // The Transcript covers 15 minutes; the end is estimated from its last record.
-  assert.equal(stored.meta.endedAtMs, startMs + 900_000);
-  // kind/platform are not stored with the snapshot: the renderers omit them.
-  assert.equal(stored.meta.kind, undefined);
-  assert.equal(stored.meta.platformId, undefined);
+  assert.equal(retried.report.viewMeta.startedAtMs, startMs);
+  assert.equal(retried.report.viewMeta.endedAtMs, startMs + 900_000);
+
 });
 
 test("regenerateReport finds the most recent ended Session in storage after a worker restart", async () => {
@@ -1507,7 +1518,7 @@ test("regenerateReport finds the most recent ended Session in storage after a wo
 
   assert.equal(retried.success, true);
   assert.equal(retried.sessionId, sessionId);
-  assert.deepEqual(helpers.readStored(`report_${sessionId}`).report, MAPPED_DIGEST_REPORT);
+  assert.equal(retried.report.content, COURSE_SUMMARY.content);
 });
 
 test("regenerateReport with no ended Session anywhere reports the dead end", async () => {
@@ -1523,7 +1534,7 @@ test("regenerateReport with no ended Session anywhere reports the dead end", asy
   assert.equal(retried.success, false);
   assert.ok(retried.error);
   assert.equal(
-    api.v1Calls.filter((call) => call.path.endsWith("/digest")).length,
+    api.v1Calls.filter((call) => call.path.endsWith("/summaries") && call.method === "POST").length,
     0,
     "no digest POST without a Session to re-run",
   );
@@ -1551,7 +1562,7 @@ test("regenerateReport on a pre-6.6 snapshot without the server Session id refus
   assert.equal(retried.success, false);
   assert.match(retried.error, /服务端会话/);
   assert.equal(
-    api.v1Calls.filter((call) => call.path.endsWith("/digest")).length,
+    api.v1Calls.filter((call) => call.path.endsWith("/summaries") && call.method === "POST").length,
     0,
   );
 });
@@ -1620,7 +1631,7 @@ test("a pageTitle message from another tab is ignored", async () => {
   assert.equal(helpers.readStored("ytd_active_capture").pageTitle, undefined);
 });
 
-test("ending a Session persists the report meta with the captured title", async () => {
+test("ending a Session sends the captured title as report view metadata", async () => {
   const sessionId = "s_titled";
   const api = apiFetch({ digests: [{ status: 201, body: DIGEST_BODY }] });
   const helpers = loadBackgroundHelpers({
@@ -1642,9 +1653,8 @@ test("ending a Session persists the report meta with the captured title", async 
   const ended = await helpers.handleEndLearning();
 
   assert.equal(ended.success, true);
-  const artifact = helpers.readStored(`report_${sessionId}`);
-  assert.ok(artifact, "the report artifact is persisted");
-  assert.equal(artifact.meta.title, "第十四讲：机器学习入门");
+  assert.equal(ended.report.viewMeta.title, "第十四讲：机器学习入门");
+
 });
 
 test("a retried digest reconstructs the title from the ended snapshot", async () => {
@@ -1685,11 +1695,8 @@ test("a retried digest reconstructs the title from the ended snapshot", async ()
   const retried = await helpers.handleRegenerateReport({});
 
   assert.equal(retried.success, true);
-  const stored = helpers.readStored(`report_${sessionId}`);
-  assert.ok(stored, "the retried pass persists the artifact");
-  // The snapshot kept the title through the failed pass; the reconstructed
-  // meta carries it so the retried report header still names the lesson.
-  assert.equal(stored.meta.title, "第十四讲：机器学习入门");
+  assert.equal(retried.report.viewMeta.title, "第十四讲：机器学习入门");
+
 });
 
 test("a worker restart mid-session rebuilds the title from the capture pointer", async () => {
@@ -1712,12 +1719,8 @@ test("a worker restart mid-session rebuilds the title from the capture pointer",
   const ended = await helpers.handleEndLearning();
 
   assert.equal(ended.success, true);
-  const artifact = helpers.readStored(`report_${sessionId}`);
-  assert.equal(
-    artifact.meta.title,
-    "第十四讲：机器学习入门",
-    "the rebuilt context's pageTitle reaches the report meta",
-  );
+  assert.equal(ended.report.viewMeta.title, "第十四讲：机器学习入门");
+
 });
 
 test("the settings blob is stamped with the version on the first read", async () => {
@@ -1804,6 +1807,7 @@ const SESSION_CREATED_BODY = {
  */
 function apiFetch({
   resolve = [{ status: 200, body: RESOLVE_MATCHED_BODY }],
+  resourceDetail = { sessions: [], notes: [] },
   sessions = [],
   segments = [],
   finishes = [],
@@ -1865,6 +1869,9 @@ function apiFetch({
     if (pathName === "/v1/sources/resolve") {
       v1Calls.push({ path: pathName, method: init.method, body: JSON.parse(init.body) });
       return answer(resolve[resolveIndex++] ?? resolve[resolve.length - 1], { matched: false });
+    }
+    if (/^\/v1\/resources\/[^/]+$/.test(pathName) && init.method === "GET") {
+      return answer(undefined, resourceDetail);
     }
     if (/^\/v1\/sources\/[^/]+\/sessions$/.test(pathName)) {
       v1Calls.push({ path: pathName, method: init.method, body: JSON.parse(init.body) });
@@ -1942,8 +1949,15 @@ if (/^\/v1\/sessions\/[^/]+\/transcript$/.test(pathName)) {
       }
       return answer(overviews[overviewsIndex++] ?? overviews[overviews.length - 1], OVERVIEW_BODY);
     }
-    if (/^\/v1\/sessions\/[^/]+\/digest$/.test(pathName)) {
+    if (/^\/v1\/resources\/[^/]+\/summaries$/.test(pathName)) {
+      if (init.method === "GET") return answer(undefined, { summaries: [{ id: COURSE_SUMMARY.id }] });
       v1Calls.push({ path: pathName, method: init.method, body: JSON.parse(init.body) });
+      const scripted = digests[digestsIndex++] ?? digests[digests.length - 1];
+      return answer(scripted?.body?.digest ? { ...scripted, body: { summary: COURSE_SUMMARY } } : scripted, { summary: COURSE_SUMMARY });
+    }
+    if (pathName === `/v1/summaries/${COURSE_SUMMARY.id}`) return answer(undefined, { summary: COURSE_SUMMARY });
+    if (/^\/v1\/sessions\/[^/]+\/digest$/.test(pathName)) {
+      v1Calls.push({ path: pathName, method: init.method, ...(init.body ? { body: JSON.parse(init.body) } : {}) });
       return answer(digests[digestsIndex++] ?? digests[digests.length - 1], DIGEST_BODY);
     }
     if (pathName === "/v1/ai/explain") {

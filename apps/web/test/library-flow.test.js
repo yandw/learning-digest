@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { createLibraryFlow, presentListItem, presentDetail, presentNote, presentSession, presentTranscript, buildNoteJumpUrl, formatPosition, formatDateTime, progressLabel, presentSummary, presentSummariesList, presentUsage } from "../public/js/library.js";
+import { createLibraryFlow, presentListItem, presentDetail, presentNote, presentSession, presentTranscript, buildNoteJumpUrl, formatPosition, formatDateTime, progressLabel, presentSummary, presentUsage } from "../public/js/library.js";
 
 // Pin the local timezone for the startedAt display tests below (set before
 // any Date is constructed, so formatDateTime's local accessors are
@@ -707,7 +707,7 @@ test("openDetail without sessions makes no transcript calls", async () => {
 test("presentSummary maps the summary detail to rendered blocks and meta", () => {
   const presented = presentSummary(SUMMARY_DETAIL, DETAIL_WITH_SESSIONS.sessions, DETAIL_WITH_SESSIONS.sources);
 
-  assert.equal(presented.id, "sum_01JABC0052");
+  assert.equal(presented.id, "sum_current01JABC0001");
   // The body renders through the safe markdown view models: block kinds only,
   // no HTML string anywhere.
   assert.deepEqual(presented.blocks.map((b) => b.kind), ["h1", "h2", "ul", "h2", "ul", "h2", "ul"]);
@@ -776,23 +776,7 @@ test("presentSummary handles a summary with no citations and degrades on null", 
 
 // --- history list presentation (contract-r3 §3.2: 历次倒序可回查) ---------------
 
-test("presentSummariesList numbers generations newest-first with time and citationCount", () => {
-  // The import line already carries presentSummariesList; the fixture list
-  // is the contract's two-generation story (newest first).
-  const presented = presentSummariesList(SUMMARY_LIST);
-  assert.deepEqual(
-    presented.map((item) => [item.id, item.ordinal, item.generatedAtText, item.citationCount]),
-    [
-      ["sum_01JABC0052", 2, "2026-11-10 12:30", 4],
-      ["sum_01JABC0051", 1, "2026-11-10 10:20", 3],
-    ],
-  );
-});
 
-test("presentSummariesList handles an empty history and tolerates junk input", () => {
-  assert.deepEqual(presentSummariesList([]), []);
-  assert.deepEqual(presentSummariesList(null), []);
-});
 
 // --- usage presentation (round 3, contract-r3 §2.4/§3.4, D18 只记录不计费) -------
 
@@ -829,12 +813,12 @@ test("presentUsage renders hours-long totals and zero readings without crashing"
 // no fake timeout), debounces re-entry, and refreshes the history + focuses
 // the new generation on 201. Errors present the contract envelope verbatim.
 
-test("openDetail also loads the summaries history and focuses the newest generation", async () => {
+test("openDetail also loads the current summary", async () => {
   const api = fakeApi({
     detailResult: { ok: true, status: 200, data: DETAIL_WITH_SESSIONS },
     summariesListResult: { ok: true, status: 200, data: { summaries: SUMMARY_LIST } },
     summaryDetailById: {
-      sum_01JABC0052: { ok: true, status: 200, data: { summary: SUMMARY_DETAIL } },
+      sum_current01JABC0001: { ok: true, status: 200, data: { summary: SUMMARY_DETAIL } },
     },
   });
   const flow = flowWith({ api });
@@ -842,11 +826,11 @@ test("openDetail also loads the summaries history and focuses the newest generat
   await flow.openDetail("res_01JABC0001");
 
   assert.deepEqual(api.calls.summariesList, ["res_01JABC0001"]);
-  assert.deepEqual(api.calls.summaryDetail, ["sum_01JABC0052"], "only the newest summary's full form is pulled; older ones load on switch");
+  assert.deepEqual(api.calls.summaryDetail, ["sum_current01JABC0001"], "the current summary detail is pulled");
   const state = flow.getState();
-  assert.equal(state.summaries.length, 2);
-  assert.equal(state.activeSummaryId, "sum_01JABC0052");
-  assert.equal(state.summaryDetails["sum_01JABC0052"].id, "sum_01JABC0052");
+  assert.equal(state.summaries.length, 1);
+  assert.equal(state.activeSummaryId, "sum_current01JABC0001");
+  assert.equal(state.summaryDetails["sum_current01JABC0001"].id, "sum_current01JABC0001");
   assert.equal(state.summariesError, null);
   assert.equal(state.generating, false);
 });
@@ -875,33 +859,27 @@ test("a failed summaries list read shows the envelope without failing the detail
   assert.equal(flow.getState().summariesError, "服务器开小差了");
 });
 
-test("generateSummary POSTs once, refreshes the history and focuses the new generation", async () => {
+test("generateSummary POSTs once and refreshes the same summary slot", async () => {
   const api = fakeApi({
     detailResult: { ok: true, status: 200, data: DETAIL_WITH_SESSIONS },
-    summariesListResults: [
-      { ok: true, status: 200, data: { summaries: [SUMMARY_LIST[1]] } },
-      { ok: true, status: 200, data: { summaries: SUMMARY_LIST } },
-    ],
+    summariesListResult: { ok: true, status: 200, data: { summaries: SUMMARY_LIST } },
     summaryDetailById: {
-      sum_01JABC0051: { ok: true, status: 200, data: { summary: summaryExampleById.get("api-summary-generate-bilibili").response.body.summary } },
-      sum_01JABC0052: { ok: true, status: 200, data: { summary: SUMMARY_DETAIL } },
+      sum_current01JABC0001: { ok: true, status: 200, data: { summary: SUMMARY_DETAIL } },
     },
     generateResult: { ok: true, status: 201, data: summaryExampleById.get("api-summary-generate-after-catch-up").response.body },
   });
   const flow = flowWith({ api });
   await flow.openDetail("res_01JABC0001");
-  assert.equal(flow.getState().activeSummaryId, "sum_01JABC0051");
+  assert.equal(flow.getState().activeSummaryId, SUMMARY_DETAIL.id);
 
   const result = await flow.generateSummary();
 
   assert.equal(result.ok, true);
   assert.deepEqual(api.calls.generate, ["res_01JABC0001"]);
-  assert.equal(api.calls.summariesList.length, 2, "the history is refreshed after 201");
-  const state = flow.getState();
-  assert.equal(state.activeSummaryId, "sum_01JABC0052", "the new generation is on display");
-  assert.equal(api.calls.summaryDetail[api.calls.summaryDetail.length - 1], "sum_01JABC0052");
-  assert.equal(state.generating, false);
-  assert.equal(state.summariesError, null);
+  assert.equal(api.calls.summariesList.length, 2);
+  assert.deepEqual(api.calls.summaryDetail, [SUMMARY_DETAIL.id, SUMMARY_DETAIL.id]);
+  assert.equal(flow.getState().activeSummaryId, SUMMARY_DETAIL.id);
+  assert.equal(flow.getState().generating, false);
 });
 
 test("generateSummary ignores a second click while a generation is in flight", async () => {
@@ -967,36 +945,13 @@ test("generateSummary presents the 502 summary_generation_failed envelope verbat
   assert.equal(flow.getState().summariesError, "总结生成失败，请稍后重试；本次尝试不产生总结记录");
 });
 
-test("showSummary switches the focused generation and reuses cached details", async () => {
-  const api = fakeApi({
-    detailResult: { ok: true, status: 200, data: DETAIL_WITH_SESSIONS },
-    summariesListResult: { ok: true, status: 200, data: { summaries: SUMMARY_LIST } },
-    summaryDetailById: {
-      sum_01JABC0052: { ok: true, status: 200, data: { summary: SUMMARY_DETAIL } },
-      sum_01JABC0051: { ok: true, status: 200, data: { summary: summaryExampleById.get("api-summary-generate-bilibili").response.body.summary } },
-    },
-  });
-  const flow = flowWith({ api });
-  await flow.openDetail("res_01JABC0001");
-
-  await flow.showSummary("sum_01JABC0051");
-
-  assert.equal(flow.getState().activeSummaryId, "sum_01JABC0051");
-  assert.deepEqual(api.calls.summaryDetail, ["sum_01JABC0052", "sum_01JABC0051"], "the older generation's full form is pulled on first switch");
-  assert.equal(flow.getState().summaryDetails["sum_01JABC0051"].id, "sum_01JABC0051");
-
-  await flow.showSummary("sum_01JABC0052");
-
-  assert.equal(flow.getState().activeSummaryId, "sum_01JABC0052");
-  assert.equal(api.calls.summaryDetail.length, 2, "switching back reuses the cache");
-});
 
 test("a failed summary detail pull marks that entry null without breaking the flow", async () => {
   const api = fakeApi({
     detailResult: { ok: true, status: 200, data: DETAIL_WITH_SESSIONS },
     summariesListResult: { ok: true, status: 200, data: { summaries: SUMMARY_LIST } },
     summaryDetailById: {
-      sum_01JABC0052: { ok: false, status: 404, data: { error: { code: "not_found", message: "总结不存在或无权访问" } } },
+      sum_current01JABC0001: { ok: false, status: 404, data: { error: { code: "not_found", message: "总结不存在或无权访问" } } },
     },
   });
   const flow = flowWith({ api });
@@ -1004,7 +959,7 @@ test("a failed summary detail pull marks that entry null without breaking the fl
   await flow.openDetail("res_01JABC0001");
 
   assert.equal(flow.getState().view, "detail");
-  assert.equal(flow.getState().summaryDetails["sum_01JABC0052"], null);
+  assert.equal(flow.getState().summaryDetails["sum_current01JABC0001"], null);
 });
 
 test("a generation landing after navigating away does not touch the other resource's view", async () => {
@@ -1041,7 +996,7 @@ test("reset clears the summaries state for the next session", async () => {
   const api = fakeApi({
     detailResult: { ok: true, status: 200, data: DETAIL_WITH_SESSIONS },
     summariesListResult: { ok: true, status: 200, data: { summaries: SUMMARY_LIST } },
-    summaryDetailById: { sum_01JABC0052: { ok: true, status: 200, data: { summary: SUMMARY_DETAIL } } },
+    summaryDetailById: { sum_current01JABC0001: { ok: true, status: 200, data: { summary: SUMMARY_DETAIL } } },
   });
   const flow = flowWith({ api });
   await flow.openDetail("res_01JABC0001");
@@ -1150,7 +1105,7 @@ test("deleting from the detail view returns to the list and clears the summary c
   const api = fakeApi({
     detailResult: { ok: true, status: 200, data: DETAIL_WITH_SESSIONS },
     summariesListResult: { ok: true, status: 200, data: { summaries: SUMMARY_LIST } },
-    summaryDetailById: { sum_01JABC0052: { ok: true, status: 200, data: { summary: SUMMARY_DETAIL } } },
+    summaryDetailById: { sum_current01JABC0001: { ok: true, status: 200, data: { summary: SUMMARY_DETAIL } } },
     listResults: [listWithIds("res_01JABC0010")],
   });
   const flow = flowWith({ api });

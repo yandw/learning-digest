@@ -111,13 +111,11 @@ def build_full_material(app, token, *, label="delete", episode="2"):
         body={},
     )
     assert rolling.status == 201, rolling.json
-    digest = app.request(
-        "POST",
-        f"/v1/sessions/{session['id']}/digest",
-        headers=auth_header(token),
-        body={},
-    )
-    assert digest.status == 201, digest.json
+    archived_session = app.store.get("sessions", session["id"])
+    app.store.set("sessionDigests", session["id"], {
+        "sessionId": session["id"], "accountId": archived_session["accountId"],
+        "resourceId": resource["id"],
+    })
     summary = app.request(
         "POST",
         f"/v1/resources/{resource['id']}/summaries",

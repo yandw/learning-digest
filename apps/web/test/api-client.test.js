@@ -360,7 +360,7 @@ test("generateSummary() POSTs /v1/resources/{id}/summaries with the contract's e
   assert.equal(fetcher.calls[0].init.headers.Authorization, "Bearer tok-1");
   assert.deepEqual(JSON.parse(fetcher.calls[0].init.body), {}, "the contract request body is an empty object");
   assert.equal(result.status, 201);
-  assert.equal(result.data.summary.id, "sum_01JABC0051");
+  assert.equal(result.data.summary.id, "sum_current01JABC0001");
 });
 
 test("generateSummary() encodes unsafe id characters", async () => {
@@ -382,7 +382,7 @@ test("listSummaries() GETs /v1/resources/{id}/summaries with the stored credenti
   assert.equal(fetcher.calls[0].path, "/v1/resources/res_01JABC0001/summaries");
   assert.equal(fetcher.calls[0].init.method, "GET");
   assert.equal(fetcher.calls[0].init.headers.Authorization, "Bearer tok-1");
-  assert.equal(result.data.summaries.length, 2);
+  assert.equal(result.data.summaries.length, 1);
   assert.equal(result.data.summaries[0].citationCount, 4);
 });
 
@@ -391,9 +391,9 @@ test("getSummary() GETs /v1/summaries/{id} with the id in the path", async () =>
   const fetcher = fakeFetch([{ status: 200, body: detail }]);
   const api = createApiClient({ fetchImpl: fetcher.impl, credentials: credentialsWith("tok-1") });
 
-  const result = await api.getSummary("sum_01JABC0052");
+  const result = await api.getSummary("sum_current01JABC0001");
 
-  assert.equal(fetcher.calls[0].path, "/v1/summaries/sum_01JABC0052");
+  assert.equal(fetcher.calls[0].path, "/v1/summaries/sum_current01JABC0001");
   assert.equal(fetcher.calls[0].init.method, "GET");
   assert.equal(result.ok, true);
   assert.equal(result.data.summary.citations.length, 4);

@@ -269,9 +269,7 @@ function unlockAfterAuth() {
   setSettingsButtonVisible(true);
   showState("welcome");
   setupSessionUI();
-  // D7 (#30): reopening the panel shows the most recent persisted report
-  // even with no active Session.
-  void adoptLatestStoredReport();
+  renderReportTab();
   // The 概览 first-topic hint names the configured tick interval.
   void refreshSummaryIntervalMinutes();
   // P8 (#58): when the active tab is a recognized video page, one read-only
@@ -935,6 +933,7 @@ function showState(state) {
     authGateEl.style.display = state === "authGate" ? "grid" : "none";
   }
   if (state === "authGate") {
+    retireSourceHistory();
     courseNoteEdits.clear();
     setCourseNoteSession(null);
     const card = document.getElementById("sessionCourseCard");
@@ -1949,6 +1948,8 @@ function switchTab(tabName) {
   // user just created is the first item they see.
   if (tabName === "notes") {
     void refreshNoteDraftEntry();
+    const showAll = document.getElementById("notesFilterAll")?.classList.contains("active");
+    void loadNotes(showAll ? null : currentNotesScopeId());
     requestAnimationFrame(() => {
       const contentArea = document.getElementById("contentArea");
       const notesPanelIsActive = document.querySelector(
@@ -2396,7 +2397,7 @@ async function loadFromCache(videoId) {
  * The Session id the panel's session-mode surfaces currently belong to: the
  * active one, else the last observed one (kept after the Session ends so
  * notes and jumps keep working while its transcript is still on screen),
- * else the Session whose report the startup scan adopted.
+ * else the Session whose report is on screen.
  */
 function currentSessionContextId() {
   return (
@@ -2438,6 +2439,16 @@ function handleNotesListClick(event) {
  * @param {string|null} videoId - Filter by video ID, or null for all notes
  */
 async function loadNotes(videoId) {
+  const history = sourceHistory;
+  if (history && videoId === history.state.sessionId) {
+    const result = await chrome.runtime.sendMessage({ action: "getNotes", videoId,
+      history: { resourceId: history.resourceId, sourceId: history.source.id } }).catch(() => null);
+    if (sourceHistory !== history || document.getElementById("notesFilterAll")?.classList.contains("active")) return;
+    currentNotes = result?.success ? result.notes : history.notes;
+    currentNotesFilterVideoId = videoId;
+    renderNotes(currentNotes, videoId);
+    return;
+  }
   try {
     const result = await chrome.runtime.sendMessage({
       action: "getNotes",
@@ -2717,7 +2728,8 @@ globalThis.__YTD_AUTH_TESTING__ = {
 globalThis.__YTD_REPORT_TESTING__ = {
   renderReportTab,
   applyReportPayloadToTab,
-  adoptLatestStoredReport,
+  showSourceHistory,
+  retireSourceHistory,
   reportTabSetActiveSession,
   showSessionMode,
   retryReportFromTab,
@@ -3404,7 +3416,7 @@ function reportHasContent(report) {
   return Boolean(
     report &&
       typeof report === "object" &&
-      (report.error ||
+      (typeof report.content === "string" || report.error ||
         report.skipped ||
         (Array.isArray(report.topics) && report.topics.length > 0) ||
         (Array.isArray(report.quotes) && report.quotes.length > 0) ||
@@ -3440,8 +3452,7 @@ function adoptSessionReport(report, sessionId) {
 // One tab state at a time, derived from what the panel knows: a failed pass
 // (report.error) shows the retry affordance; a persisted artifact renders
 // compactly; an active Session shows the generating hint; anything else is
-// the idle line. The startup scan (D7) surfaces the most recent persisted
-// report so reopening the panel is never a dead end. This tab is the
+// the idle line. The current Source’s saved report is fetched on reopen. This tab is the
 // deliverable's full surface; every report arrival funnels here (and the
 // 概览 tab re-renders from the same artifact).
 
@@ -3509,6 +3520,12 @@ function renderReportTab() {
 
   const artifact = reportTabUi.artifact;
   const report = artifact?.report;
+  const generate = document.getElementById("generateCourseSummaryBtn");
+  if (generate) {
+    generate.hidden = sessionUi.active || !currentSummaryResourceId();
+    generate.disabled = reportTabUi.regenerating || sessionUi.reportGenerating;
+    generate.textContent = generate.disabled ? "生成中…" : report?.content ? "重新生成学习纪要" : "生成学习纪要";
+  }
   if (report && !report.error && !report.skipped) {
     els.body.innerHTML = reportRender.renderReportCompact(
       report,
@@ -3605,7 +3622,7 @@ async function applyReportPayloadToTab(report, sessionId) {
   reportTabUi.error = null;
   reportTabUi.skipped = false;
   let artifact = null;
-  if (sessionId) {
+  if (sessionId && typeof report.content !== "string") {
     try {
       const storageKey = `${reportRender.REPORT_STORAGE_KEY_PREFIX}${sessionId}`;
       const stored = await chrome.storage.local.get(storageKey);
@@ -3614,50 +3631,13 @@ async function applyReportPayloadToTab(report, sessionId) {
       // Storage unreachable; the payload itself is the fallback below.
     }
   }
-  if (artifact?.report && !artifact.report.error && !artifact.report.skipped) {
+  if (Array.isArray(artifact?.report?.topics) && !artifact.report.error && !artifact.report.skipped) {
     reportTabUi.artifact = artifact;
   } else {
-    reportTabUi.artifact = { sessionId: sessionId || null, report, meta: null };
+    reportTabUi.artifact = { sessionId: sessionId || null, report, meta: report.viewMeta ?? null };
   }
   renderReportTab();
   // The artifact now owns the panel — the course tab list yields.
-  updateCourseTabsVisibility();
-}
-
-/**
- * The startup scan (D7): the most recent report_<sessionId> in storage
- * wins (latest generatedAtMs), shown even with no active Session. Skipped
- * while a Session is active — the tab then belongs to the running Session.
- */
-async function adoptLatestStoredReport() {
-  if (sessionUi.active) return;
-  let best = null;
-  try {
-    const all = await chrome.storage.local.get(null);
-    for (const [key, value] of Object.entries(all || {})) {
-      if (!key.startsWith(reportRender.REPORT_STORAGE_KEY_PREFIX)) continue;
-      if (!value || typeof value !== "object") continue;
-      if (!value.report || typeof value.report !== "object") continue;
-      if (value.report.error || value.report.skipped) continue;
-      const at = Number(value.generatedAtMs) || 0;
-      if (!best || at > (Number(best.generatedAtMs) || 0)) best = value;
-    }
-  } catch (_error) {
-    best = null; // Storage unavailable; the tab renders its idle state.
-  }
-  if (best) {
-    reportTabUi.sessionId = best.sessionId || reportTabUi.sessionId;
-    reportTabUi.artifact = best;
-    // D7 adopts the deliverable with no active Session. 0.1.59: the panel
-    // opens on the 逐字稿 tab from here on — the report content is adopted
-    // (one click away on 纪要) but the startup scan no longer yanks the tab.
-    showState("results");
-  }
-  // Render even when nothing was found: this is the tab's first paint, and
-  // the idle line must be visible before any session activity.
-  renderReportTab();
-  // A restored report counts as loaded content — keep the course tab list
-  // hidden on reopen; nothing found leaves the empty-state rule untouched.
   updateCourseTabsVisibility();
 }
 
@@ -3701,20 +3681,24 @@ function reportTargetSessionId() {
 
 /** Opens the shown session's report page in a browser tab. */
 function openReportInTab() {
-  const sessionId = reportTargetSessionId();
-  if (!sessionId) return;
-  chrome.tabs.create({
-    url: `${chrome.runtime.getURL("report.html")}?session=${encodeURIComponent(sessionId)}`,
-  });
+  return openReportPage(false);
 }
 
 /** 打印 / 存为 PDF: opens the report page with ?print=1 so it auto-prints. */
 function openReportForPrint() {
+  return openReportPage(true);
+}
+
+function openReportPage(print) {
   const sessionId = reportTargetSessionId();
   if (!sessionId) return;
-  chrome.tabs.create({
-    url: `${chrome.runtime.getURL("report.html")}?session=${encodeURIComponent(sessionId)}&print=1`,
+  const artifact = reportTabUi.artifact;
+  const history = artifact?.sessionId === sessionId && (sourceHistory || typeof artifact.report?.content === "string") ? artifact : null;
+  const open = () => chrome.tabs.create({
+    url: `${chrome.runtime.getURL("report.html")}?session=${encodeURIComponent(sessionId)}${history ? "&history=1" : ""}${print ? "&print=1" : ""}`,
   });
+  if (!history) return open();
+  return chrome.storage.session.set({ [`${reportRender.REPORT_STORAGE_KEY_PREFIX}${sessionId}`]: history }).then(open);
 }
 
 /** Downloads the shown report as .html or .md, named after the Session. */
@@ -3736,7 +3720,37 @@ function downloadReportFile(format) {
   );
 }
 
+function currentSummaryResourceId() {
+  return sourceHistory?.resourceId || reportTabUi.artifact?.report?.resourceId || null;
+}
+
+async function generateCourseSummary() {
+  const resourceId = currentSummaryResourceId();
+  if (!resourceId || reportTabUi.regenerating) return;
+  const sessionId = reportTabUi.sessionId;
+  const history = sourceHistory;
+  reportTabUi.regenerating = true;
+  renderReportTab();
+  const result = await chrome.runtime.sendMessage({ action: "generateCourseSummary", resourceId }).catch(() => null);
+  if (sessionId !== reportTabUi.sessionId || history !== sourceHistory) return;
+  reportTabUi.regenerating = false;
+  const report = result?.report;
+  if (typeof report?.content === "string") {
+    reportTabUi.artifact = { sessionId, report, meta: { title: sessionUi.title, generatedAtMs: Date.parse(report.generatedAt) } };
+    reportTabUi.error = null;
+  } else {
+    renderReportTab();
+    const hint = reportTabElements().hint;
+    hint.textContent = report?.error || "没有可用于生成纪要的逐字稿。";
+    hint.style.display = "flex";
+    return;
+  }
+  renderReportTab();
+  updateCourseTabsVisibility();
+}
+
 function setupReportTab() {
+  document.getElementById("generateCourseSummaryBtn")?.addEventListener("click", generateCourseSummary);
   document
     .getElementById("reportOpenBtn")
     ?.addEventListener("click", openReportInTab);
@@ -3828,8 +3842,8 @@ function renderOverviewTab() {
     artifact && !artifact.report.error && !artifact.report.skipped
       ? artifact.report
       : null;
-  const topics = Array.isArray(report?.topics) ? report.topics : [];
-  const quotes = Array.isArray(report?.quotes) ? report.quotes : [];
+  const topics = sourceHistory?.overview ?? report?.topics ?? currentOverviewTopics;
+  const quotes = sourceHistory?.overviewQuotes ?? report?.quotes ?? [];
   renderOverviewContent(els, topics, quotes, { live: false });
 }
 
@@ -3839,7 +3853,10 @@ function renderOverviewTab() {
  * owns the tab, so both paths step aside when one is on screen — the final
  * report Topics replace the live ones and live ticks never clobber them.
  */
+let currentOverviewTopics = [];
+
 function renderOverviewLive(topics, { live }) {
+  currentOverviewTopics = Array.isArray(topics) ? topics : [];
   const els = overviewElements();
   if (!els.empty || !els.topics || !els.quotes) return;
   const artifact = reportTabUi.artifact;
@@ -4054,6 +4071,7 @@ function showSessionMode({
   if (!bar) return;
 
   if (active) {
+    retireSourceHistory();
     sessionUi.active = true;
     if (capturePath) sessionUi.capturePath = capturePath;
     // The timeline mode (#48): wallclock at start, "video" once the probe
@@ -4142,7 +4160,7 @@ function showSessionMode({
   } else {
     bar.style.display = "none";
     // D7 (#30): a surfaced report owns the panel — the welcome state must
-    // not stack on top of it when the startup scan and this idle render race.
+    // not stack on top of it when this idle render runs.
     if (welcome) {
       welcome.style.display =
         reportTabUi.artifact && !currentVideoId ? "none" : "grid";
@@ -4156,10 +4174,12 @@ function showSessionMode({
 }
 
 async function refreshSessionUI() {
+  const request = ++sessionRefreshRequest;
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     const recognition = window.YTD_SOURCE_PLATFORMS.recognizePage(tab?.url);
     const session = await chrome.runtime.sendMessage({ action: "getSessionState" });
+    if (request !== sessionRefreshRequest || document.getElementById("panelControls")?.hidden === true) return;
     if (session?.active) {
       sessionUi.sessionId = session.sessionId;
       sessionUi.lastSessionId = session.sessionId;
@@ -4175,12 +4195,130 @@ async function refreshSessionUI() {
         overview: session.overview ?? null,
       });
     } else {
+      if (sessionUi.active) showSessionMode({ active: false, kind: recognition.kind, state: null });
+      const hadHistory = Boolean(sourceHistory);
+      if (typeof tab?.id === "number" && recognition.kind && recognition.kind !== "none") {
+        const key = JSON.stringify([tab.id, tab.url]);
+        if (key === historyPageKey) return;
+        retireSourceHistory();
+        if (hadHistory) showState("welcome");
+        const result = await chrome.runtime.sendMessage({ action: "getSourceHistory", tabId: tab.id, url: tab.url }).catch(() => null);
+        if (request !== sessionRefreshRequest || sessionUi.active || document.getElementById("panelControls")?.hidden === true) return;
+        if (!result?.ok) {
+          showError("无法读取学习记录", result?.message || "请确认学习服务可连接后重试。");
+          errorAction = refreshSessionUI;
+          return;
+        }
+        historyPageKey = key;
+        if (result?.history) {
+          showSourceHistory(result.history);
+          return;
+        }
+        if (errorAction === refreshSessionUI) {
+          errorAction = null;
+          showState("welcome");
+        }
+      } else {
+        retireSourceHistory();
+        if (hadHistory) showState("welcome");
+      }
       showSessionMode({ active: false, kind: recognition.kind, state: null });
     }
   } catch (_error) {
     // Panel opened on a non-extension page (e.g. chrome://): no session UI.
     showSessionMode({ active: false, kind: "none", state: null });
   }
+}
+
+let sourceHistory = null;
+let historyPageKey = null;
+let sessionRefreshRequest = 0;
+
+function retireSourceHistory() {
+  historyPageKey = null;
+  if (!sourceHistory) return;
+  sourceHistory = null;
+  sessionUi.lastSessionId = null;
+  sessionUi.title = null;
+  sessionUi.reportShown = false;
+  reportTabSetActiveSession(null);
+  const resume = document.getElementById("resumeHistoryBtn");
+  if (resume) resume.hidden = true;
+  const select = document.getElementById("historySessionSelect");
+  if (select) select.hidden = true;
+  const notesFilter = document.getElementById("notesFilterThis");
+  if (notesFilter) notesFilter.textContent = "本会话";
+  const transcript = document.getElementById("sessionTranscript");
+  if (transcript) transcript.textContent = "";
+  sessionUi.recordRows.clear();
+  sessionUi.recordRowsSessionId = null;
+}
+
+function showSourceHistory(history) {
+  sourceHistory = history;
+  sessionUi.lastSessionId = history.state.sessionId;
+  sessionUi.reportShown = true;
+  observeSessionTitle(history.state);
+  observeTranscriptState(history.state);
+  reportTabSetActiveSession(history.state.sessionId);
+  reportTabUi.artifact = history.artifact;
+  showState("results");
+  renderReportTab();
+  renderSessionTranscript(history.state);
+  renderSessionCourseCard();
+  renderEndButton();
+  updateSessionViewVisibility();
+  updateCourseTabsVisibility();
+  const bar = document.getElementById("sessionBar");
+  if (bar) bar.style.display = "flex";
+  const status = document.getElementById("sessionStatus");
+  if (status) status.textContent = "已从学习库恢复记录";
+  const resume = document.getElementById("resumeHistoryBtn");
+  if (resume) resume.hidden = false;
+  const notesFilter = document.getElementById("notesFilterThis");
+  if (notesFilter) notesFilter.textContent = "本课程";
+  const select = document.getElementById("historySessionSelect");
+  if (select) {
+    select.textContent = "";
+    select.hidden = history.sessions.length < 2;
+    for (const session of history.sessions) {
+      const option = document.createElement("option");
+      option.value = session.id;
+      option.textContent = new Date(session.startedAt).toLocaleString("zh-CN", { hour12: false });
+      select.appendChild(option);
+    }
+    select.value = history.state.sessionId;
+  }
+  if (resultTabIsActive("notes")) void loadNotes(history.state.sessionId);
+}
+
+async function selectHistorySession(event) {
+  const history = sourceHistory;
+  if (!history) return;
+  const select = event.currentTarget;
+  const sessionId = select.value;
+  select.disabled = true;
+  const result = await chrome.runtime.sendMessage({ action: "getSourceHistory", tabId: history.tabId, url: history.url, sessionId }).catch(() => null);
+  select.disabled = false;
+  if (sourceHistory !== history) return;
+  if (result?.history) {
+    showSourceHistory(result.history);
+  } else {
+    select.value = history.state.sessionId;
+    document.getElementById("sessionStatus").textContent = result?.message || "无法读取该次学习记录，请重试。";
+  }
+}
+
+async function resumeHistoryPlayback() {
+  const history = sourceHistory;
+  if (!history) return;
+  const result = await chrome.runtime.sendMessage({ action: "seekLearningTarget", tabId: history.tabId,
+    url: history.url, positionMs: history.source.progress?.positionMs ?? 0 }).catch(() => null);
+  if (sourceHistory !== history) return;
+  const status = document.getElementById("sessionStatus");
+  if (status) status.textContent = result?.success
+    ? result.pending ? "播放后会跳到上次位置。" : "已定位到上次学习位置。"
+    : result?.error || "暂时无法恢复播放位置。";
 }
 
 async function endLearning() {
@@ -4266,7 +4404,7 @@ function renderClearButton() {
   const clearBtn = document.getElementById("clearSessionBtn");
   if (!clearBtn) return;
   const show =
-    !sessionUi.active &&
+    !sessionUi.active && !sourceHistory &&
     !sessionUi.reportGenerating &&
     Boolean(sessionUi.lastSessionId || reportTabUi.sessionId);
   clearBtn.style.display = show ? "" : "none";
@@ -4404,6 +4542,8 @@ async function restartFromBeginning() {
 }
 
 function setupSessionUI() {
+  document.getElementById("resumeHistoryBtn")?.addEventListener("click", resumeHistoryPlayback);
+  document.getElementById("historySessionSelect")?.addEventListener("change", selectHistorySession);
   document.getElementById("endLearningBtn")?.addEventListener("click", endLearning);
   document
     .getElementById("restartFromStartBtn")
@@ -4506,6 +4646,8 @@ function handleSessionUpdateMessage(message, sendResponse) {
     return false;
   }
   if (message.state) {
+    if (sourceHistory && message.state.status === "ended") return false;
+    if (message.state.status !== "ended") retireSourceHistory();
     if (sessionUi.sessionId && message.sessionId !== sessionUi.sessionId) return false;
     sessionUi.sessionId = message.sessionId;
     sessionUi.lastSessionId = message.sessionId;

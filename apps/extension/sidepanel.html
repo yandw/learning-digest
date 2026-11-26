@@ -100,6 +100,8 @@
         <button class="session-btn session-btn-clear" id="clearSessionBtn" type="button" style="display: none">
           清除记录
         </button>
+        <select class="mount-page-select" id="historySessionSelect" aria-label="选择学习记录" hidden></select>
+        <button class="session-btn" id="resumeHistoryBtn" type="button" hidden>继续播放</button>
       </div>
       <div id="sessionView" class="session-view" style="display: none">
         <div class="session-transcript" id="sessionTranscript"></div>
@@ -366,6 +368,7 @@
             <div class="section-header">
               <div class="section-title">学习纪要</div>
             </div>
+            <button class="session-btn" id="generateCourseSummaryBtn" type="button" hidden>生成学习纪要</button>
             <div class="report-tab-hint" id="reportTabHint" style="display: none"></div>
             <div class="report-tab-actions" id="reportTabActions" style="display: none">
               <button class="enhance-btn" id="reportOpenBtn" type="button">

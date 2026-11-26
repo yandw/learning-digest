@@ -248,6 +248,23 @@ def test_configured_prompt_is_used_for_generation_without_changing_other_app_ins
         assert RECORDS[0]["text"] in call["user"]
 
 
+@pytest.mark.parametrize("version,keeps_cards", [("relationship", True), ("detailed", False)])
+def test_configured_summary_variant_controls_structured_categories(start_app, version, keeps_cards):
+    provider = _ScriptedProvider("stub")
+    provider.generate = lambda **_: {
+        "content": "有依据的正文",
+        "citations": [],
+        "categories": [{"title": "关键方法", "points": ["有效要点", "  "]}, {"title": "", "points": ["丢弃"]}],
+    }
+    app = start_app(seed_emails=[EMAIL_A], ai_provider=provider, config={"course_summary_prompt": version})
+    account = open_account_with_id(app, EMAIL_A)
+    archived = favorite_and_archive(app, account["token"], records=RECORDS, label="categories")
+    result = generate(app, account["token"], archived["resource"]["id"])
+    assert result.status == 201, result.json
+    expected = [{"title": "关键方法", "points": ["有效要点"]}] if keeps_cards else None
+    assert result.json["summary"].get("categories") == expected
+
+
 def test_generate_keeps_only_flowchart_connections_with_verbatim_sources(start_app):
     calls = []
     evidence = "如果维数大，就缩放点积，否则直接使用点积。"
@@ -376,7 +393,7 @@ def test_generate_preserves_text_summary_when_flowchart_cannot_be_used(start_app
     assert "flowchart" not in summary
 
 
-def test_generate_every_post_creates_a_new_summary_regeneration_deterministic_but_separate(start_app):
+def test_generate_replaces_the_single_current_summary(start_app):
     app, a, _b = start_summary_app(start_app)
     archived = favorite_and_archive(app, a["token"], records=RECORDS, label="repeat")
     resource = archived["resource"]
@@ -385,7 +402,7 @@ def test_generate_every_post_creates_a_new_summary_regeneration_deterministic_bu
     assert first.status == 201
     second = generate(app, a["token"], resource["id"])
     assert second.status == 201
-    assert second.json["summary"]["id"] != first.json["summary"]["id"]
+    assert second.json["summary"]["id"] == first.json["summary"]["id"]
     # Same input -> same output (stub determinism, Testing Decisions).
     assert second.json["summary"]["content"] == first.json["summary"]["content"]
     assert second.json["summary"]["citations"] == first.json["summary"]["citations"]
@@ -400,7 +417,8 @@ def test_generate_every_post_creates_a_new_summary_regeneration_deterministic_bu
         headers=auth_header(a["token"]),
     )
     assert listing.status == 200
-    assert len(listing.json["summaries"]) == 2
+    assert len(listing.json["summaries"]) == 1
+    assert app.store.count("summaries") == 1
     # Newest first; the list projection carries counts, not the body.
     assert listing.json["summaries"][0]["id"] == second.json["summary"]["id"]
     assert sorted(listing.json["summaries"][0].keys()) == [
@@ -579,7 +597,7 @@ def test_generate_accounts_are_isolated_lists_and_usage_never_leak(start_app):
         f"/v1/resources/{theirs['resource']['id']}/summaries",
         headers=auth_header(b["token"]),
     )
-    assert len(b_list.json["summaries"]) == 2
+    assert len(b_list.json["summaries"]) == 1
 
     a_usage = app.request("GET", "/v1/usage", headers=auth_header(a["token"]))
     assert a_usage.json["summaryCount"] == 1

@@ -1,3 +1,5 @@
+@import url("panel-spacing.css");
+
 :root {
   color-scheme: light;
   --bg: #faf8f3;
@@ -69,7 +71,7 @@ h1 {
 
 .card {
   margin: 22px 0;
-  padding: 18px 0 0;
+  padding: 18px var(--ld-panel-inset) 0;
   border-top: 1px solid var(--border);
 }
 
@@ -196,7 +198,7 @@ a {
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
-  padding: 17px 22px;
+  padding: 17px var(--ld-panel-inset);
   border-radius: 17px;
   cursor: pointer;
   list-style: none;
@@ -248,7 +250,7 @@ a {
 }
 
 .customization-content {
-  padding: 19px 22px 22px;
+  padding: 19px var(--ld-panel-inset) 22px;
   border-top: 1px solid var(--border);
 }
 
@@ -352,22 +354,14 @@ footer {
     padding-top: 28px;
   }
 
-  .card {
-    padding: 19px;
-  }
-
   .settings-heading-row {
     align-items: flex-start;
-  }
-
-  .customization-card {
-    padding: 0;
   }
 
   .customization-summary {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 10px;
-    padding: 15px 17px;
+    padding-block: 15px;
   }
 
   .customization-summary::after {
@@ -378,10 +372,6 @@ footer {
   .customization-summary .agent-badge {
     grid-column: 1;
     justify-self: start;
-  }
-
-  .customization-content {
-    padding: 17px;
   }
 }
 

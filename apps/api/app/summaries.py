@@ -1,7 +1,7 @@
 """Course Summary domain (contract-r3.md §2.1–2.3, §3.1–3.3; decisions
 D16/D17/D18, ticket 4.4). Port of lib/summaries.js.
 
-Owns the "summaries" collection, one document per successful generation:
+Owns the "summaries" collection, one current document per Resource:
 
   { id, accountId, resourceId, content, citations,
     generation: { provider, model, inputChars }, generatedAt, generatedAtMs, seq }
@@ -9,8 +9,7 @@ Owns the "summaries" collection, one document per successful generation:
 Only successful generations exist — a failed provider call answers the
 contract 502 and lands NOTHING (no summary row, no usage write, D16
 不落脏数据); there is no status field because every stored summary is
-queryable. Each accepted POST creates a NEW record (contract-r3 §1
-幂等例外): regenerating is the user's decision, history is kept.
+queryable. Each successful generation replaces the same current record.
 
 Generation pipeline (one POST, synchronous, D16):
 1. aggregate the Resource's CURRENT archived material (D17): every
@@ -41,7 +40,6 @@ from typing import Any, Callable
 
 from .config import COURSE_SUMMARY_PROMPT_FILES
 from .errors import ApiError, not_found_resource
-from .ids import generate_id
 from .jsnum import is_js_integer
 from .notes import notes_for_resource
 from .timeutil import iso_seconds_from_ms
@@ -404,6 +402,7 @@ def serialize_summary(summary: dict) -> dict:
         "content": summary["content"],
         "citations": summary["citations"],
         **({"flowchart": summary["flowchart"]} if "flowchart" in summary else {}),
+        **({"categories": summary["categories"]} if "categories" in summary else {}),
         "generation": summary["generation"],
         "generatedAt": summary["generatedAt"],
     }
@@ -536,15 +535,26 @@ def generate_summary(
         raw_citations=generated.get("citations"), records=generation_input["records"]
     )
     flowchart = reconcile_flowchart(generated.get("flowchart"), generation_input["records"])
+    raw_categories = generated.get("categories")
+    categories = []
+    if prompt_version == "relationship" and isinstance(raw_categories, list):
+        from .session_digest import sanitize_digest_category
+
+        for entry in raw_categories[:4]:
+            category = sanitize_digest_category(entry)
+            if category:
+                categories.append(category)
+    require_account_resource(store=store, account_id=account_id, resource_id=resource_id)
 
     at_ms = now()
     summary = {
-        "id": generate_id("sum"),
+        "id": current_summary_id(resource_id),
         "accountId": account_id,
         "resourceId": resource["id"],
         "content": content,
         "citations": citations,
         **({"flowchart": flowchart} if flowchart else {}),
+        **({"categories": categories} if categories else {}),
         "generation": {
             "provider": ai_provider.id,
             "model": ai_provider.model,
@@ -552,9 +562,6 @@ def generate_summary(
         },
         "generatedAt": iso_seconds_from_ms(at_ms),
         "generatedAtMs": at_ms,
-        # Internal list-order tie-break: two generations can land in the same
-        # millisecond (double click); the newest one must sort first. Monotonic
-        # because the contract has no summary deletion.
         "seq": store.count("summaries") + 1,
     }
     store.set("summaries", summary["id"], summary)
@@ -565,16 +572,23 @@ def generate_summary(
     return {"status": 201, "body": {"summary": serialize_summary(summary)}}
 
 
+def current_summary_id(resource_id: str) -> str:
+    return f"sum_current{resource_id.removeprefix('res_')}"
+
+
 def list_summaries(*, store: Any, account_id: str, resource_id: str) -> dict:
     """GET /v1/resources/{id}/summaries (§3.2): newest first, projection items."""
     require_account_resource(store=store, account_id=account_id, resource_id=resource_id)
+    current = store.get("summaries", current_summary_id(resource_id))
+    if current:
+        return {"status": 200, "body": {"summaries": [serialize_summary_list_item(current)]}}
     summaries = [
         s
         for s in store.list("summaries")
         if s["accountId"] == account_id and s["resourceId"] == resource_id
     ]
     summaries.sort(key=lambda s: (s["generatedAtMs"], s["seq"]), reverse=True)
-    return {"status": 200, "body": {"summaries": [serialize_summary_list_item(s) for s in summaries]}}
+    return {"status": 200, "body": {"summaries": [serialize_summary_list_item(s) for s in summaries[:1]]}}
 
 
 def get_summary(*, store: Any, account_id: str, summary_id: str) -> dict:

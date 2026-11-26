@@ -27,6 +27,7 @@ const SUMMARY = {
   id: "sum_1",
   generatedAt: "2026-11-10T09:00:00Z",
   content: "## 核心概念\n\n**注意力**让模型选择相关信息。",
+  categories: [{ title: "原理与方法", points: ["记录一条已证实的要点。"] }],
   citations: [
     {
       quote: "注意力会选择重要的信息",
@@ -83,6 +84,7 @@ function makeRuntime({ partialFailure = false, sources = SOURCES, digest = null 
   let transcriptReads = 0;
   const api = {
     getSessionDigest: createApiClient({ credentials, fetchImpl: digestFetch }).getSessionDigest,
+    getSessionOverview: async () => ({ ok: false, status: 404 }),
     listResources: async () => ({ ok: true, status: 200, data: { resources: [...resources] } }),
     getResourceDetail: async () => ({ ok: true, status: 200, data: structuredClone(detail) }),
     getSessionTranscript: async () => partialFailure
@@ -182,13 +184,10 @@ describe("React resource learning workbench", () => {
     expect(notes).toBeInTheDocument();
     expect(notes.querySelector("img")).toBeNull();
     expect(runtime.digestFetch).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "查看学习纪要" }));
-    expect(await screen.findByText("本次学习讨论了论文摘要。")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "查看课程概览" }));
     expect(screen.getByText("检验结论")).toBeInTheDocument();
     expect(screen.getByText("回到原文核对证据")).toBeInTheDocument();
-    expect(screen.getByText("比较样本")).toBeInTheDocument();
     expect(screen.getByText("证据很重要。")).toBeInTheDocument();
-    expect(screen.getByText("查阅原始数据")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "1:05" }).some(link =>
       link.getAttribute("href") === url + "#ld-position-ms=65000"
     )).toBe(true);
@@ -198,11 +197,11 @@ describe("React resource learning workbench", () => {
   });
 
   it.each([
-    [404, "本次学习还没有纪要"],
-    [500, "纪要加载失败，请稍后重试"],
+    [404, "本次学习还没有概览"],
+    [500, "概览加载失败，请稍后重试"],
   ])("shows a useful Session Digest result for HTTP %s", async (digestStatus, message) => {
     const user = await openDetail(makeRuntime({ digestStatus }));
-    await user.click(screen.getByRole("button", { name: "查看学习纪要" }));
+    await user.click(screen.getByRole("button", { name: "查看课程概览" }));
     expect(await screen.findByText(message)).toBeInTheDocument();
   });
 
@@ -305,11 +304,12 @@ describe("React resource learning workbench", () => {
     const runtime = makeRuntime({ partialFailure: true });
     const user = await openDetail(runtime);
 
-    await user.click(await screen.findByRole("button", { name: "生成总结" }));
+    await user.click(await screen.findByRole("button", { name: "生成学习纪要" }));
 
     await waitFor(() => expect(runtime.calls.generate).toEqual(["res_1"]));
     expect(await screen.findByText("核心概念")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /第 1 次/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("原理与方法")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "学习纪要" })).toBeInTheDocument();
   });
 
   it("keeps the detail usable when transcript and summary reads fail", async () => {

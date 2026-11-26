@@ -50,6 +50,9 @@ function archiveFlowFetch() {
         }),
       };
     }
+    if (p === "/v1/resources/res_01JABC0001") {
+      return { status: 200, ok: true, json: async () => ({ sessions: [], notes: [] }) };
+    }
     if (/\/sessions$/.test(p)) {
       return { status: 201, ok: true, json: async () => ({ session: { id: "ses_X", status: "active", origin: null } }) };
     }

@@ -14,9 +14,9 @@
 ## 1. 通用约定（沿用与差异）
 
 - 沿用 contract-v1 §1 与 contract-r2 §1 的全部约定；新增 ID 前缀 `sum_`（Course Summary）——样例阅读用，实现不必遵循前缀格式。
-- **幂等总则的例外**：`POST /v1/resources/{id}/summaries` 不适用「首存为准」——每次被接受的生成请求都创建一条新 Summary（201，见 §3.1）。课程总结的语义是「用户主动发起的一次生成」（用户故事 28/29）：服务端无法判断材料是否值得重新归纳，是否再生成由用户决定；历次生成全部保留可回查。重复点击的防抖由 Web 实现票处理，不进契约。
+- **幂等边界、生成与替换**：Web 和插件共用 Resource 级学习纪要。每次成功生成都写入同一份当前纪要（201），同一 Resource 的纪要 ID 保持稳定。升级前保存的版本仍可用原 ID 读取。
 - **同步生成**：生成在 POST 请求内完成（组装 → AI Provider → 落库 → 201）。课程总结没有渐进产出——一次调用一份产物，不设轮询面，与逐字稿的 D12 轮询不同构；异步化（任务下发 Worker）是 D16 预留的演进路径，不改变端点形态。
-- **ADR 0002 边界**：课程总结是 Resource 级的独立触发，跨 Session 聚合，由服务端生成。插件侧的 Session Digest（单次学习结束的全局 pass）与 Rolling Summary（课中追加的 Topic 时间轴）按 ADR 0002 照旧——三者作用域不同、产物独立，互不替代。
+- **作用域**：学习纪要跨 Session 汇总；课程概览按 Session 显示课中 Topic 时间轴，旧会话的纪要可作为概览读取的回退。
 
 ## 2. 数据结构
 
@@ -72,6 +72,8 @@
 
 ### 2.5 Flowchart（流程图）
 
+`relationship` 可返回 `categories: [{title, points}]`，Web 和插件按顺序用彩色主题卡展示。服务器清洗标题与要点并限制类别数量和长度。
+
 同一次总结调用可附带一张流程图。逐字稿需要明确描述操作顺序或判断分支。并列建议继续放在正文的列表或分组里，正文包含独立可读的总结。
 
 | 字段 | 类型 | 语义 |
@@ -88,20 +90,20 @@
 
 - 请求体为空对象 `{}`：Resource 来自路径，账号来自凭据，生成范围固定为该 Resource 当前全部已归档材料（D17），不接受客户端裁剪输入。
 - 服务端聚合该 Resource 全部 Sessions（`active` 与 `finished` 均计入——未学完可生成，用户故事 28）的 transcripts（records 全文 + gaps 显式跳过标记）与 notes，按外移 prompt（[prompts/course-summary.md](../prompts/course-summary.md)）组装后调用 AI Provider（D16/D17）。
-- 201：生成成功，返回 `{ summary }`（§2.1 全形态）。**每次被接受的请求创建一条新记录**：补学后再点击生成新的总结（用户故事 29），历次全部保留（§1 幂等例外）。
+- 201：生成成功，返回 `{ summary }`（§2.1 全形态）。生成成功后替换当前纪要；失败保留上一次成功结果。
 - 失败反馈形态（D16）：AI Provider 调用失败、超时或返回不可解析时返回 502 `summary_generation_failed`，**不落脏数据**——不产生 Summary 记录，列表与用量都不出现本次尝试（D18）；重试即用户再次发起。对比逐字稿的 `failed[]`：那是段级进行时状态（音频已入库、失败可排查），总结是原子产物——要么完整存在，要么不存在；失败条目没有可回查的内容，只会污染回查列表。
 - 401 未登录；未知或其他账号的 Resource 404（D2）；该 Resource 名下没有任何已归档逐字稿记录（只有 gaps / failed / 静音段同样算无文本）返回 409 `no_transcript_to_summarize`，不发起 AI 调用。
 - 样例：`api-summary-generate-bilibili`（未学完时首次生成）、`api-summary-generate-after-catch-up`（补学后再生成）、`error-summary-generate-unauthorized`、`error-summary-generate-cross-account`、`error-summary-generate-no-transcript`、`error-summary-generate-failed`。
 
-### 3.2 GET /v1/resources/{id}/summaries — 历次总结列表
+### 3.2 GET /v1/resources/{id}/summaries — 当前学习纪要索引
 
-- 返回 `{ summaries }`：该 Resource 的历次生成，按 `generatedAt` 倒序（历史保留可回查）。每项为列表投影 `{ id, resourceId, generatedAt, generation, citationCount }`；正文与引用按 id 经 §3.3 取得。
+- 返回 `{ summaries }`，最多一项，为当前纪要或升级前最近一份 Resource 级总结。返回项为 `{ id, resourceId, generatedAt, generation, citationCount }`。详情按 ID 经 §3.3 取得。
 - 从未生成过返回 `{ "summaries": [] }`（200）。
 - 样例：`api-summaries-list`、`api-summaries-list-empty`（另一门资料独立计数，普通网页无逐字稿从未生成）、`error-summaries-list-cross-account`。
 
-### 3.3 GET /v1/summaries/{id} — 单次总结详情
+### 3.3 GET /v1/summaries/{id} — 纪要详情
 
-- 返回裸 Summary（§2.1 全形态）。未登录 401；未知或其他账号的 Summary 404（D2）。
+- 返回 `{ summary }`（§2.1 全形态）。未登录 401；未知或其他账号的 Summary 404（D2）。
 - 样例：`api-summary-detail`、`error-cross-account-summary`。
 
 ### 3.4 GET /v1/usage — 账号用量汇总

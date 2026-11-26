@@ -5,6 +5,7 @@ import { createLoginFlow } from "../public/js/login-flow.js";
 import { createLibraryFlow } from "../public/js/library.js";
 import { createCredentialStore } from "../public/js/credentials.js";
 import App from "./App";
+import videoIcon from "./assets/source-video.svg";
 
 const RESOURCE = {
   resource: {
@@ -115,6 +116,27 @@ describe("React learning library", () => {
     expect(await screen.findByRole("link", { name: "注意力机制详解" })).toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "注意力机制详解" }));
     expect(runtime.openDetail).toHaveBeenCalledWith("res_1");
+  });
+
+  it("distinguishes Xiaoyuzhou audio and video in the learning library", async () => {
+    const episode = {
+      ...RESOURCE.sources[0],
+      url: "https://www.xiaoyuzhoufm.com/episode/6afde79ea4a79edf137b6820",
+      platformId: "xiaoyuzhou",
+      podcastTitle: "AI每周谈",
+      durationMs: 2544000,
+    };
+    const runtime = makeRuntime({ authenticated: true, collection: [
+      { resource: { ...RESOURCE.resource, title: "纯音频单集", kind: "audio" }, sources: [{ ...episode, kind: "audio" }] },
+      { resource: { ...RESOURCE.resource, id: "res_2", title: "视频单集" },
+        sources: [{ ...episode, id: "src_2", resourceId: "res_2", url: "https://www.xiaoyuzhoufm.com/episode/6ad2412d0e4e410a05be01a7" }] },
+    ] });
+    render(<App runtime={runtime} />);
+
+    const audio = (await screen.findByRole("link", { name: "纯音频单集" })).closest("li");
+    const video = screen.getByRole("link", { name: "视频单集" }).closest("li");
+    expect(audio?.querySelector(".resource-meta [aria-label='customer-service']")).toHaveAttribute("aria-hidden", "true");
+    expect(video?.querySelector(".resource-meta img")).toHaveAttribute("src", videoIcon);
   });
 
   it("collects a pasted URL through the existing flow", async () => {

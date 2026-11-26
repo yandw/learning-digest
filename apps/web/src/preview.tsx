@@ -162,8 +162,7 @@ createRoot(document.getElementById("root")!).render(
                 onBack={() => {}}
                 onRetitle={async () => true}
                 onGenerate={() => Promise.resolve()}
-                onShowSummary={() => Promise.resolve()}
-                onReadSessionDigest={async () => ({ digest: null, error: null })}
+                onReadSessionOverview={async () => ({ topics: [], quotes: [], error: null })}
                 onDelete={() => {}}
               />
             </div>

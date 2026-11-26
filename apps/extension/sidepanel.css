@@ -1,3 +1,5 @@
+@import url("panel-spacing.css");
+
 /*
  * SIDE PANEL STYLES — Learning Digest (UI v2 · warm paper + ink + ultramarine)
  *
@@ -178,7 +180,7 @@ button {
 .header .video-info {
   min-width: 0;
   margin: 0 0 10px;
-  padding: 10px 14px;
+  padding: 10px var(--ld-panel-inset);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   background: var(--surface);
@@ -1225,7 +1227,7 @@ button {
   justify-content: space-between;
   gap: 8px;
   margin: 0 0 12px;
-  padding: 10px 12px;
+  padding: 10px var(--ld-panel-inset);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
@@ -1349,7 +1351,7 @@ button {
    ============================================================ */
 .course-tabs {
   margin-bottom: 16px;
-  padding: 16px;
+  padding: 16px var(--ld-panel-inset);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   background: var(--surface);
@@ -1879,7 +1881,7 @@ button {
   flex-wrap: wrap;
   gap: 8px;
   margin: 0 0 12px;
-  padding: 0 0 8px;
+  padding: 12px var(--ld-panel-inset);
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }

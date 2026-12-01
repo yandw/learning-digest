@@ -1,7 +1,7 @@
 type Segment = [seconds: number, duration: number, topic: string, text: string];
 type Note = [seconds: number | null, kind: "manual" | "excerpt", text: string];
 
-type Sample = {
+export type Sample = {
   id: string;
   title: string;
   platform: string | null;

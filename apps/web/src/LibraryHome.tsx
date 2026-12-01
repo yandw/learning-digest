@@ -16,6 +16,7 @@ type Source = {
   lastStudiedAtMs?: number;
   durationMs?: number;
   thumbnailUrl?: string;
+  demoCoverUrl?: string;
   progress?: { positionMs: number; revision: number } | null;
 };
 type Collection = {
@@ -48,11 +49,12 @@ function sourceDomain(source?: Source) {
 
 function Cover({ source, kind, eager = false }: { source?: Source; kind: string; eager?: boolean }) {
   const id = source?.platformVideoId;
-  const url = source?.platformId === "youtube" && id && /^[\w-]{11}$/.test(id)
+  const platformCover = source?.platformId === "youtube" && id && /^[\w-]{11}$/.test(id)
     ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
     : source?.platformId === "bilibili" && /^https:\/\/i[012]\.hdslb\.com\//.test(source.thumbnailUrl ?? "")
       ? source.thumbnailUrl
       : null;
+  const url = import.meta.env.MODE === "demo" ? source?.demoCoverUrl ?? platformCover : platformCover;
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
 
   return (

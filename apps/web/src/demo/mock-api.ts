@@ -8,9 +8,11 @@ type Resource = { id: string; title: string; kind: string; createdAt: string };
 type Source = {
   id: string; resourceId: string; url: string; kind: string; platformId: string | null;
   progress: { positionMs: number; revision: number } | null; durationMs?: number; displayHostname?: string;
-  lastStudiedAtMs?: number; podcastTitle?: string; showNotes?: string; platformVideoId?: string;
+  demoCoverUrl?: string; lastStudiedAtMs?: number; podcastTitle?: string; showNotes?: string; platformVideoId?: string;
 };
 type Record = { startMs: number; endMs: number; text: string; origin: "asr" | "captions" };
+
+const covers = import.meta.glob<string>("./covers/*.png", { eager: true, query: "?url", import: "default" });
 
 const sampleHostnames = new Map([
   ["bilibili", "bilibili.com"], ["xiaoyuzhou", "xiaoyuzhoufm.com"], ["youtube", "youtube.com"],
@@ -27,6 +29,7 @@ export function createDemoFetch() {
     const source: Source = {
       id: sample.id + "-source", resourceId: sample.id, kind: sample.kind, platformId: sample.platform,
       url: new URL("/demo-source.html?sample=" + sample.id, location.origin).href,
+      demoCoverUrl: covers[`./covers/${sample.id}.png`],
       displayHostname: sampleHostnames.get(sample.platform ?? "") ?? "example.com",
       durationMs: sample.duration * 1000 || undefined,
       progress: sample.position === null ? null : { positionMs: sample.position * 1000, revision: 2 },

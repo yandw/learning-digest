@@ -3,87 +3,70 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Learning Digest 是由 Chrome 侧边栏和 Web 学习库组成的长课学习工具。通过一门模拟课程体验逐字稿、带引用的总结和笔记。">
-  <title>Learning Digest｜课程复习工作流演示</title>
+  <meta name="description" content="打开 Learning Digest 的示例学习库，浏览模拟课程、逐字稿、带引用的总结和时间戳笔记。">
+  <title>Learning Digest｜学习库演示</title>
   <link rel="stylesheet" href="./styles.css">
+  <script src="./courses.js" defer></script>
   <script src="./demo.js" defer></script>
 </head>
 <body>
   <div class="wrap">
     <header class="mast">
-      <a class="brand" href="#top"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Learning Digest</a>
+      <a class="brand" href="./"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Learning Digest</a>
       <a href="#workflow">项目介绍</a>
     </header>
-    <main id="top">
-      <section class="hero" aria-labelledby="headline">
-        <div>
-          <h1 id="headline">长课听完，<br>还有资料可复习。</h1>
-          <p>用 Chrome 侧边栏跟课，在 Web 学习库回查逐字稿、总结和笔记。</p>
-          <a class="primary" href="#experience">体验示例课程 <span aria-hidden="true">↓</span></a>
-        </div>
-        <figure class="excerpt">
-          <figcaption>课程总结节选</figcaption>
-          <blockquote>用提取发现记忆缺口，再用反馈修正，下一次就知道该复习什么。</blockquote>
-          <a href="#line-feedback" data-cite="feedback"><span class="time">08:40</span> <span>查看引用原文</span></a>
-        </figure>
-      </section>
-
-      <section class="experience" id="experience" aria-labelledby="experience-title">
-        <div class="section-head">
-          <h2 id="experience-title">打开一门课</h2>
+    <main>
+      <section class="library" aria-labelledby="library-title">
+        <div class="library-head">
+          <div><h1 id="library-title">学习库</h1><p>收藏的课程、逐字稿和笔记。</p></div>
           <span class="badge">模拟数据</span>
         </div>
         <div class="workspace">
-          <aside class="course" aria-label="示例课程信息">
-            <h3>记得更久的复习方法</h3>
-            <div class="progress">
-              <label for="course-progress">学习位置 <span class="time" id="position">08:40 / 18:00</span></label>
-              <progress id="course-progress" max="1080" value="520">08:40 / 18:00</progress>
-            </div>
-            <div class="course-links">
-              <a href="#line-feedback" id="resume" data-cite="feedback">从上次位置继续</a>
-              <a href="#line-recall" data-cite="recall">从头查看</a>
-            </div>
-            <p class="caption">本页用静态内容模拟学习记录，时间戳可定位示例原文。</p>
+          <aside class="course" aria-labelledby="course-list-title">
+            <div class="shelf-head"><h2 id="course-list-title">已收藏</h2><span id="course-count"></span></div>
+            <nav id="course-list" aria-label="已收藏的课程"></nav>
+            <noscript><p>示例课程包括《记得更久的复习方法》《怎样做一次用户访谈》《把研究写成一页简报》。启用 JavaScript 可切换课程和查看学习记录。</p></noscript>
           </aside>
           <div class="reader">
-            <nav class="views" aria-label="课程资料">
-              <a href="#summary" aria-current="true">课程总结</a>
-              <a href="#transcript">逐字稿</a>
-              <a href="#notes">时间戳笔记</a>
+            <header class="course-head">
+              <p id="course-meta" class="caption">小鹅通 / 学习方法</p>
+              <h2 id="course-title">记得更久的复习方法</h2>
+              <div class="progress">
+                <label for="course-progress">学习位置 <span class="time" id="position">08:40 / 18:00</span></label>
+                <progress id="course-progress" max="1080" value="520">08:40 / 18:00</progress>
+              </div>
+              <div class="course-links" hidden>
+                <a id="resume" href="#line-feedback">从记录位置继续</a>
+                <a id="restart" href="#line-recall">从头查看</a>
+              </div>
+            </header>
+            <nav class="views" aria-label="课程资料" hidden>
+              <a data-view="summary" href="#summary">课程总结</a>
+              <a data-view="transcript" href="#transcript">逐字稿</a>
+              <a data-view="notes" href="#notes">笔记 <span id="note-count"></span></a>
             </nav>
             <section class="panel" id="summary" aria-labelledby="summary-title">
               <h3 id="summary-title">把复习变成一次自测</h3>
-              <p>合上材料尝试回忆，再对照原文，找出哪些知识还需要练习。</p>
-              <ol class="digest">
-                <li><div><strong>主动提取</strong><p>先凭记忆写出重点，用回忆暴露缺口。</p></div><a href="#line-recall" class="time" data-cite="recall" aria-label="查看主动提取的原文，00:00">00:00</a></li>
-                <li><div><strong>用反馈修正</strong><p>把遗漏和错误改写成下一次自测的问题。</p></div><a href="#line-feedback" class="time" data-cite="feedback" aria-label="查看用反馈修正的原文，08:40">08:40</a></li>
-                <li><div><strong>隔一段时间再练</strong><p>调整复习间隔，优先练仍然想不起来的内容。</p></div><a href="#line-spacing" class="time" data-cite="spacing" aria-label="查看间隔复习的原文，14:10">14:10</a></li>
-              </ol>
+              <p id="takeaway">合上材料尝试回忆，再对照原文，找出哪些知识还需要练习。</p>
+              <ol id="digest-list" class="digest"></ol>
             </section>
-            <section class="panel" id="transcript" aria-labelledby="transcript-title">
+            <section class="panel" id="transcript" aria-labelledby="transcript-title" hidden>
               <h3 id="transcript-title">逐字稿</h3>
-              <div class="transcript-controls" hidden>
-                <label>搜索逐字稿 <input id="search" type="search" placeholder="例如：反馈"></label>
+              <div class="transcript-controls">
+                <label>搜索逐字稿 <input id="search" type="search" placeholder="搜索当前课程"></label>
                 <label class="check"><input id="bilingual" type="checkbox"> 中英对照</label>
               </div>
-              <div id="transcript-lines">
-                <article id="line-recall" class="line" tabindex="-1" data-seconds="0"><h4 class="time">00:00</h4><div><p>先把材料合上，试着写下你记得的三件事。这个动作叫主动提取，它能帮你发现哪些内容还想不起来。</p><p class="translation" lang="en" hidden>Close the material and write down three things you remember. This is active retrieval, and it helps you find gaps in your memory.</p></div></article>
-                <article id="line-feedback" class="line" tabindex="-1" data-seconds="520"><h4 class="time">08:40</h4><div><p>写完以后对照原文，用原文给自己反馈。把你漏掉的内容标出来，把答错的地方改写成问题。下一次复习时，先试着回答这些问题。</p><p class="translation" lang="en" hidden>Compare what you wrote with the source. Mark what you missed and turn your mistakes into questions for your next review.</p></div></article>
-                <article id="line-spacing" class="line" tabindex="-1" data-seconds="850"><h4 class="time">14:10</h4><div><p>隔一段时间再回答同样的问题。已经能顺利答出的，可以晚一些再复习。仍然卡住的，安排得近一些。</p><p class="translation" lang="en" hidden>Try the same questions after a delay. Review the easy ones later and revisit the ones you still struggle with sooner.</p></div></article>
-              </div>
+              <div id="transcript-lines"></div>
               <p id="search-empty" hidden>没有找到匹配的片段。</p>
               <details class="explain">
                 <summary>查看术语解释示例</summary>
-                <p>主动提取指在没有原文提示时，尝试凭记忆说出或写出所学内容。比如合上课件后，用自己的话复述刚学的方法。</p>
+                <p id="definition"></p>
               </details>
             </section>
-            <section class="panel" id="notes" aria-labelledby="notes-title">
+            <section class="panel" id="notes" aria-labelledby="notes-title" hidden>
               <h3 id="notes-title">时间戳笔记</h3>
-              <ul id="note-list" class="digest">
-                <li><p>下次复习前，先把答错的段落改成自测题。</p><a href="#line-feedback" class="time" data-cite="feedback" aria-label="定位笔记原文，08:40">08:40</a></li>
-              </ul>
-              <form id="note-form" hidden>
+              <ul id="note-list" class="digest"></ul>
+              <form id="note-form">
                 <label for="note">在 <span class="time" id="note-position">08:40</span> 记一条笔记</label>
                 <textarea id="note" required maxlength="240" rows="2" placeholder="写下你想记住的内容"></textarea>
                 <button type="submit">添加笔记</button>
@@ -93,17 +76,12 @@
           </div>
         </div>
       </section>
-
       <section class="workflow" id="workflow" aria-labelledby="workflow-title">
-        <h2 id="workflow-title">课中记录，课后回查。</h2>
-        <ol>
-          <li><h3>收藏课程</h3><p>在 Chrome 侧边栏或 Web 学习库收藏链接，下次从记录的播放位置继续。</p></li>
-          <li><h3>跟课转写</h3><p>有可用字幕时归档字幕，或分段采集音频，由转写 Worker 回写带时间戳的逐字稿。</p></li>
-          <li><h3>整理和复习</h3><p>在课中查看滚动摘要、记笔记，课后生成课程总结，从引用回查原文。</p></li>
-        </ol>
+        <h2 id="workflow-title">关于 Learning Digest</h2>
+        <p>在 Chrome 侧边栏收藏课程、记录进度和笔记。产品会归档可用字幕或转写音频，学习库集中保存逐字稿和带引用的课程总结。</p>
       </section>
     </main>
-    <footer><strong>Learning Digest</strong><span>静态项目演示，课程和学习记录均为示例。</span></footer>
+    <footer><strong>Learning Digest</strong><span>课程内容、来源和学习记录均为演示样例。</span></footer>
   </div>
 </body>
 </html>

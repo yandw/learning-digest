@@ -9,6 +9,7 @@ import webIcon from "./assets/source-web.svg";
 type Source = {
   id: string;
   url: string;
+  displayHostname?: string;
   platformId?: string | null;
   platformVideoId?: string | null;
   podcastTitle?: string;
@@ -39,7 +40,7 @@ const SEARCH_LABELS = {
 
 function sourceDomain(source?: Source) {
   try {
-    return source ? new URL(source.url).hostname : "";
+    return source ? source.displayHostname ?? new URL(source.url).hostname : "";
   } catch {
     return "";
   }

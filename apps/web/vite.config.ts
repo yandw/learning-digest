@@ -26,8 +26,18 @@ function sharedPlatformVideoId(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [sharedPlatformVideoId(), react()],
+function demoEntry(): Plugin {
+  return {
+    name: "learning-digest-demo",
+    transformIndexHtml: {
+      order: "pre",
+      handler: (html) => html.replace(/\/src\/(?:link-)?main\.tsx/, "/src/demo/main.tsx"),
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [sharedPlatformVideoId(), react(), ...(mode === "demo" ? [demoEntry()] : [])],
   publicDir: "public",
   server: {
     host: "0.0.0.0",
@@ -38,12 +48,13 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: "dist",
+    outDir: mode === "demo" ? "dist-demo" : "dist",
     emptyOutDir: true,
     rolldownOptions: {
       input: {
         main: fileURLToPath(new URL("./index.html", import.meta.url)),
         link: fileURLToPath(new URL("./link.html", import.meta.url)),
+        ...(mode === "demo" && { source: fileURLToPath(new URL("./demo-source.html", import.meta.url)) }),
       },
     },
   },
@@ -54,4 +65,4 @@ export default defineConfig({
     css: true,
     restoreMocks: true,
   },
-});
+}));

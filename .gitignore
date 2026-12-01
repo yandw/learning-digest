@@ -33,6 +33,7 @@ skills-lock.json
 .playwright-mcp/
 node_modules/
 dist/
+/apps/web/dist-demo/
 
 # Environment
 .env

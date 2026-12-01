@@ -17,16 +17,21 @@ export type LearningRuntime = {
   subscribeSessionExpired?: (listener: () => void) => () => void;
 };
 
+type RuntimeOptions = {
+  storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+  fetchImpl?: (path: string, init?: RequestInit) => Promise<Response>;
+};
+
 /** The production composition root; all contract decisions stay in the tested flows. */
-export function createLearningRuntime(): LearningRuntime {
-  const credentials = createCredentialStore({ storage: window.localStorage });
+export function createLearningRuntime({ storage = window.localStorage, fetchImpl = (path, init) => fetch(path, init) }: RuntimeOptions = {}): LearningRuntime {
+  const credentials = createCredentialStore({ storage });
   const listeners = new Set<() => void>();
   const notifySessionExpired = () => listeners.forEach((listener) => listener());
   let login: any;
   let library: any;
   let admin: any;
   const api: any = createApiClient({
-    fetchImpl: (path: string, init?: RequestInit) => fetch(path, init),
+    fetchImpl,
     credentials,
     onUnauthorized: () => {
       login.handleSessionExpired();
@@ -65,12 +70,12 @@ export function createLearningRuntime(): LearningRuntime {
   };
 }
 
-export function createLinkRuntime() {
-  const credentials = createCredentialStore({ storage: window.localStorage });
+export function createLinkRuntime({ storage = window.localStorage, fetchImpl = (path, init) => fetch(path, init) }: RuntimeOptions = {}) {
+  const credentials = createCredentialStore({ storage });
   const listeners = new Set<() => void>();
   let link: any;
   const api = createApiClient({
-    fetchImpl: (path: string, init?: RequestInit) => fetch(path, init),
+    fetchImpl,
     credentials,
     onUnauthorized: () => {
       void link.start().then(() => listeners.forEach((listener) => listener()));

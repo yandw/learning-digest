@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   release-check:
-    name: Validate public extension package
+    name: Validate Web UI and public extension package
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -23,8 +23,14 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Install Web dependencies
+        run: npm ci --prefix apps/web
+
+      - name: Test Web UI
+        run: npm --prefix apps/web run test:ui -- --testTimeout=15000
+
       - name: Build allowlisted ZIP
         run: npm run package
 
       - name: Show packaged files
-        run: unzip -Z1 dist/learning-digest-v*.zip
+        run: unzip -Z1 apps/extension/dist/learning-digest-v*.zip

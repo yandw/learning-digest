@@ -1,0 +1,380 @@
+@import url("panel-spacing.css");
+
+:root {
+  color-scheme: light;
+  --bg: #faf8f3;
+  --surface: #ffffff;
+  --border: #e8e3d7;
+  --text: #1b1812;
+  --muted: #5d574a;
+  --accent: #3d53e7;
+  --accent-hover: #2c3ec4;
+  --danger: #d24a3e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+}
+
+.settings-shell {
+  width: min(950px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 24px 0 72px;
+}
+
+header {
+  margin-bottom: 28px;
+}
+
+.settings-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.eyebrow {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+  font: 600 17px/1.3 Georgia, "Songti SC", "Noto Serif SC", serif;
+  letter-spacing: -0.01em;
+}
+
+h1 {
+  margin: 22px 0 8px;
+  font-family: Georgia, "Songti SC", "Noto Serif SC", serif;
+  font-size: clamp(26px, 5vw, 32px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.lede,
+.help {
+  color: var(--muted);
+}
+
+.lede {
+  max-width: 650px;
+  font-size: 17px;
+}
+
+.card {
+  margin: 22px 0;
+  padding: 18px var(--ld-panel-inset) 0;
+  border-top: 1px solid var(--border);
+}
+
+h2 {
+  margin: 0 0 18px;
+  font-size: 19px;
+}
+
+label {
+  display: block;
+  margin: 14px 0 6px;
+  font-weight: 700;
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--accent);
+  outline: 3px solid rgba(61, 83, 231, 0.14);
+}
+
+input,
+textarea,
+select,
+button {
+  font: inherit;
+}
+
+/* The transcription-mode radio group (#45): option rows, not the
+   full-width bordered text inputs the generic input rule above paints. */
+.speech-radio-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-weight: 400;
+}
+
+.speech-radio-option input[type="radio"] {
+  width: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  flex: none;
+}
+
+textarea {
+  min-height: 190px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.help {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+a {
+  color: var(--accent-hover);
+}
+
+.privacy-note {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f3f0e8;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.provider-summary,
+.copy-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.provider-summary {
+  justify-content: space-between;
+  margin-bottom: 18px;
+  padding: 13px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.provider-name {
+  font-weight: 800;
+}
+
+.provider-badge,
+.agent-badge {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #ecf0fe;
+  color: #2c3ec4;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.customization-card {
+  padding: 0;
+  border-color: var(--border);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.customization-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 17px var(--ld-panel-inset);
+  border-radius: 17px;
+  cursor: pointer;
+  list-style: none;
+  transition: background 0.18s ease;
+}
+
+.customization-summary::-webkit-details-marker {
+  display: none;
+}
+
+.customization-summary::after {
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--accent-hover);
+  border-bottom: 2px solid var(--accent-hover);
+  content: "";
+  transform: rotate(45deg);
+  transition: transform 0.18s ease;
+}
+
+.customization-card[open] .customization-summary::after {
+  transform: rotate(225deg);
+}
+
+.customization-summary:hover {
+  background: #f3f0e8;
+}
+
+.customization-summary:focus-visible {
+  outline: 3px solid rgba(61, 83, 231, 0.22);
+  outline-offset: -3px;
+}
+
+.customization-summary-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.customization-title {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.customization-purpose {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.customization-content {
+  padding: 19px var(--ld-panel-inset) 22px;
+  border-top: 1px solid var(--border);
+}
+
+.customization-intro {
+  max-width: 650px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.customization-steps {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 18px;
+  padding-left: 22px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.customization-steps li {
+  padding-left: 4px;
+}
+
+.prompt-reminder {
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  border: 1px solid #f0ddb4;
+  border-radius: 10px;
+  background: #fbf2de;
+  color: #9c6a12;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.copy-actions {
+  margin-top: 12px;
+}
+
+.form-actions,
+.data-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.data-actions {
+  margin-top: 18px;
+}
+
+button {
+  padding: 10px 15px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+button:hover {
+  border-color: var(--accent);
+}
+
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+button.primary:hover {
+  background: var(--accent-hover);
+}
+
+button.danger {
+  color: var(--danger);
+}
+
+#saveStatus,
+#dataStatus,
+#copyStatus {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+#saveStatus.error {
+  color: var(--danger);
+}
+
+.data-card {
+  margin-top: 36px;
+}
+
+footer {
+  margin-top: 28px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 620px) {
+  .settings-shell {
+    padding-top: 28px;
+  }
+
+  .settings-heading-row {
+    align-items: flex-start;
+  }
+
+  .customization-summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    padding-block: 15px;
+  }
+
+  .customization-summary::after {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .customization-summary .agent-badge {
+    grid-column: 1;
+    justify-self: start;
+  }
+}
+
+.card input:not([type="checkbox"]) {
+  max-width: 620px;
+}

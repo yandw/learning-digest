@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Learning Digest</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <!-- HEADER -->
+    <div class="header">
+      <div class="panel-topline">
+        <div class="panel-brand">Learning Digest</div>
+        <details id="panelControls" class="panel-controls" hidden>
+          <summary aria-label="更多操作" title="更多操作">⋯</summary>
+          <div class="header-actions">
+            <!-- 0.2.34 挂载页面切换：选中的就是插件当前挂载的页面（进行中的
+                 学习会话所在标签页）；选择其他页面则跳转或按确认后切换挂载。 -->
+            <select
+              id="mountPageSelect"
+              class="mount-page-select"
+              title="切换插件挂载的页面"
+              aria-label="切换插件挂载的页面"
+            ></select>
+            <button
+              class="settings-btn"
+              id="settingsBtn"
+              type="button"
+              title="打开 Learning Digest 设置"
+              aria-label="打开 Learning Digest 设置"
+            >
+              设置
+            </button>
+            <button
+              class="settings-btn"
+              id="recheckCaptionsBtn"
+              type="button"
+              title="重新检测当前页面是否有字幕"
+              aria-label="重新获取字幕"
+            >
+              重新获取字幕
+            </button>
+            <button
+              class="settings-btn"
+              id="logoutBtn"
+              type="button"
+              title="退出登录：学习库账号在网页和插件上同时退出"
+              aria-label="退出登录"
+            >
+              退出登录
+            </button>
+            <div id="sessionActionMenu"></div>
+          </div>
+        </details>
+      </div>
+
+      <div class="session-course-card" id="sessionCourseCard" hidden>
+        <div class="session-course-state" id="sessionCourseState"></div>
+        <h2 id="learningTargetLabel"></h2>
+      </div>
+
+      <div class="video-info" id="videoInfo" style="display: none">
+        <div class="video-title" id="videoTitle"></div>
+        <div class="video-channel" id="videoChannel"></div>
+      </div>
+
+      <!-- Tab navigation -->
+      <div class="tabs" id="tabsNav" style="display: none">
+        <button class="tab active" data-tab="transcript" aria-pressed="true">逐字稿</button>
+        <button class="tab" data-tab="overview" aria-pressed="false">概览</button>
+        <button class="tab" data-tab="report" aria-pressed="false">纪要</button>
+        <button class="tab" data-tab="notes" aria-pressed="false">笔记</button>
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="content" id="contentArea">
+      <!-- NEUTRAL PAGE SCOPE NOTICE (ticket 5.4, #93): the toolbar icon was
+           clicked on a page outside the learning scope — the panel still
+           opens (collect included), this one-time banner says so without
+           blaming anyone, and the learner can dismiss it. Sits above every
+           state view, so it works on the welcome and the gate alike. -->
+      <div class="page-scope-notice" id="pageScopeNotice" style="display: none" role="status">
+        <span class="page-scope-notice-text">当前页面不在学习范围：可收藏本页；学习与转写需在支持的课程页开始</span>
+        <button class="page-scope-notice-close" id="pageScopeNoticeClose" type="button" aria-label="关闭提示">×</button>
+      </div>
+      <!-- SESSION CAPTURE (xiaoe-tech Source Platform) -->
+      <div id="sessionBar" class="session-bar" style="display: none">
+        <div class="session-status" id="sessionStatus"></div>
+        <div class="session-start-hint" id="startLearningHint" style="display: none">
+          <span class="session-start-hint-dot" aria-hidden="true"></span>
+          <span>点击<strong>浏览器工具栏</strong>的 Learning Digest 图标，开始转写本节课</span>
+        </div>
+        <button class="session-btn" id="restartFromStartBtn" type="button" style="display: none" title="把课程视频跳回 0:00 并播放，从头开始转写">
+          从头开始
+        </button>
+        <button class="session-btn session-btn-end" id="endLearningBtn" type="button" style="display: none">
+          结束学习
+        </button>
+        <button class="session-btn session-btn-clear" id="clearSessionBtn" type="button" style="display: none">
+          清除记录
+        </button>
+        <select class="mount-page-select" id="historySessionSelect" aria-label="选择学习记录" hidden></select>
+        <button class="session-btn" id="resumeHistoryBtn" type="button" hidden>继续播放</button>
+      </div>
+      <div id="sessionView" class="session-view" style="display: none">
+        <div class="session-transcript" id="sessionTranscript"></div>
+      </div>
+
+      <!-- COURSE TAB LIST (P10, #59): the open course tabs (background tabs
+           included), one chosen as the learning target; 开始学习 opens the
+           Session — and favorites an unmatched target inline first (ticket
+           5.6, #95: 收藏+开始一体化, the main CTA's label flips to
+           收藏并开始学习 while unmatched). Empty-state guidance only:
+           hidden while a Session records (the list is locked and the bar
+           names the target) and whenever loaded content (报告/概览/逐字稿)
+           owns the panel; selectable again once the panel is empty. -->
+      <div class="course-tabs" id="courseTabsBox" style="display: none">
+        <div class="course-tabs-title">课程标签页：选择一门课，开始学习</div>
+        <div class="course-tab-list" id="courseTabList"></div>
+        <div class="course-tab-status" id="courseTabStatus" aria-live="polite" style="display: none"></div>
+        <div class="course-tab-actions">
+          <!-- P11 (#60): the chosen source already has progress — 定位选项.
+               Both only move the player (试看不落账): recording starts with
+               开始学习 alone. -->
+          <button class="session-btn auth-gate-btn" id="seekResumeTargetBtn" type="button" style="display: none">
+            继续学习
+          </button>
+          <button class="session-btn auth-gate-btn" id="seekFromStartTargetBtn" type="button" style="display: none">
+            从头开始
+          </button>
+          <button class="session-btn auth-gate-btn" id="startLearningForTargetBtn" type="button" disabled>
+            开始学习
+          </button>
+        </div>
+      </div>
+
+      <!-- WELCOME STATE -->
+      <div id="welcomeState" class="welcome-container">
+        <div class="current-page" id="currentPage" hidden>
+          <div class="current-page-label">当前页面</div>
+          <h1 id="currentPageTitle"></h1>
+          <div id="currentPageDomain"></div>
+        </div>
+        <!-- Collect current page (P8, #58): the active tab becomes a favorite
+             in the learner's library. Lives inside the welcome state, so the
+             authorization gate hides it until the panel unlocks. -->
+        <div class="collect-entry">
+          <div class="collect-status" id="collectStatus" aria-live="polite" style="display: none"></div>
+          <button class="session-btn" id="collectPageBtn" type="button">
+            收藏当前页
+          </button>
+          <button
+            class="link-btn"
+            id="openCollectedResourceBtn"
+            type="button"
+            style="display: none"
+            disabled
+          >
+            打开学习库
+          </button>
+        </div>
+        <p class="welcome-desc page-learning-hint" id="pageLearningHint">在支持的课程页面可以开始学习。</p>
+      </div>
+
+      <!-- AUTHORIZATION GATE (P6)：未关联时唯一的可见界面 -->
+      <div id="authGateState" class="welcome-container" style="display: none">
+        <h1 class="welcome-title">关联学习库</h1>
+        <div class="welcome-desc" id="authGateStatus">
+          把 Learning Digest 插件关联到你的学习库账号后才能开始使用。
+        </div>
+        <div class="auth-gate-actions">
+          <button class="session-btn auth-gate-btn" id="openAuthPageBtn" type="button">
+            打开授权页并关联
+          </button>
+          <button class="auth-gate-recheck" id="authRecheckBtn" type="button">
+            我已完成关联，重新检查
+          </button>
+        </div>
+        <!-- Ticket 5.4 (#93): the gate replaces the header's 设置 entry, but
+             a changed learning-service port makes the re-link button above
+             miss — the learner needs settings right here, with the order
+             spelled out (update the address first, then re-link). -->
+        <div class="auth-gate-settings">
+          <button class="link-btn" id="authGateSettingsBtn" type="button">打开设置</button>
+          <div class="auth-gate-settings-hint">
+            学习服务地址变更后，先在设置的『学习服务』里更新 Web 地址，再点关联授权
+          </div>
+        </div>
+        <div class="auth-gate-waiting" id="authGateWaiting" style="display: none">
+          已打开授权页：在网页上确认关联后，这里会自动继续。
+        </div>
+      </div>
+
+      <!-- LOADING STATE -->
+      <div id="loadingState" style="display: none">
+        <div class="loading-container">
+          <div class="loading-bar" id="loadingBar">
+            <div class="loading-bar-fill" id="loadingBarFill"></div>
+          </div>
+          <div class="loading-text" id="loadingText">处理中</div>
+          <div class="loading-subtext" id="loadingSubtext"></div>
+        </div>
+      </div>
+
+      <!-- ERROR STATE -->
+      <div id="errorState" style="display: none">
+        <div class="error-container">
+          <div class="error-icon" aria-hidden="true">!</div>
+          <div class="error-title" id="errorTitle">出错了</div>
+          <div class="error-message" id="errorMessage">
+            出现了未知错误。
+          </div>
+          <button class="error-btn" id="errorBtn">重试</button>
+        </div>
+      </div>
+
+      <!-- RESULTS -->
+      <div id="resultsState" style="display: none">
+        <!-- TAB: Transcript (default - no LLM required) -->
+        <div class="tab-panel active" data-panel="transcript">
+          <div class="section">
+            <div class="section-header transcript-section-header">
+              <div class="section-title">完整逐字稿</div>
+              <div class="transcript-actions">
+                <button class="enhance-btn" id="copyTranscriptBtn">复制</button>
+                <button class="enhance-btn" id="exportTranscriptBtn">
+                  导出
+                </button>
+              </div>
+            </div>
+            <!-- Search stays inside the Transcript tab and never changes playback. -->
+            <div class="transcript-search" role="search">
+              <svg
+                class="transcript-search-icon"
+                viewBox="0 0 20 20"
+                aria-hidden="true"
+              >
+                <circle cx="8.5" cy="8.5" r="5.5"></circle>
+                <path d="m12.5 12.5 4 4"></path>
+              </svg>
+              <input
+                class="transcript-search-input"
+                id="transcriptSearchInput"
+                type="search"
+                placeholder="搜索字词或短语"
+                aria-label="搜索逐字稿"
+                aria-controls="transcriptList"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button
+                class="transcript-search-clear"
+                id="transcriptSearchClearBtn"
+                type="button"
+                aria-label="清除搜索"
+                title="清除搜索"
+                hidden
+              >
+                &times;
+              </button>
+              <output
+                class="transcript-search-count"
+                id="transcriptSearchCount"
+                aria-live="polite"
+              ></output>
+              <div
+                class="transcript-search-nav"
+                role="group"
+                aria-label="搜索结果"
+              >
+                <button
+                  id="transcriptSearchPrevBtn"
+                  type="button"
+                  aria-label="上一个匹配项"
+                  title="上一个匹配项（Shift + Enter）"
+                  disabled
+                >
+                  &#8593;
+                </button>
+                <button
+                  id="transcriptSearchNextBtn"
+                  type="button"
+                  aria-label="下一个匹配项"
+                  title="下一个匹配项（Enter）"
+                  disabled
+                >
+                  &#8595;
+                </button>
+              </div>
+            </div>
+            <div id="transcriptList"></div>
+          </div>
+        </div>
+
+        <!-- TAB: Overview (Session Digest view, #31) - renders the end-of-session
+             report the 纪要 tab adopts; every timestamp jumps into the transcript -->
+        <div class="tab-panel" data-panel="overview">
+          <div class="overview-empty" id="overviewEmpty" style="display: block">
+            结束一次学习会话后，这里会显示话题与金句。
+          </div>
+          <div class="section" id="overviewTopicsSection" style="display: none">
+            <div class="section-title">话题</div>
+            <div id="overviewTopics" class="overview-topics"></div>
+          </div>
+          <div class="section" id="overviewQuotesSection" style="display: none">
+            <div class="section-title">金句</div>
+            <div id="overviewQuotes" class="overview-quotes"></div>
+          </div>
+        </div>
+
+        <!-- TAB: Notes -->
+        <div class="tab-panel" data-panel="notes">
+          <div class="note-entry" id="courseNoteEntry" style="display: none">
+            <h2 class="entry-title" id="courseNoteTitle">学习笔记</h2>
+            <label for="libraryNoteInput">写一条当前课程的笔记</label>
+            <textarea
+              id="libraryNoteInput"
+              class="note-input"
+              rows="3"
+              aria-label="学习笔记内容"
+            ></textarea>
+            <div class="note-entry-actions">
+              <button class="session-btn auth-gate-btn" id="saveNoteBtn" type="button">
+                保存笔记
+              </button>
+              <button
+                class="link-btn"
+                id="discardNoteDraftBtn"
+                type="button"
+                style="display: none"
+              >
+                放弃未发送的草稿
+              </button>
+            </div>
+            <div class="note-entry-status" id="noteStatus" aria-live="polite" style="display: none"></div>
+          </div>
+          <div class="section">
+            <div class="section-header">
+              <div class="section-title">已保存的笔记</div>
+              <div class="notes-filter">
+                <button
+                  class="enhance-btn active"
+                  id="notesFilterThis"
+                  aria-pressed="true"
+                >
+                  本会话
+                </button>
+                <button
+                  class="enhance-btn"
+                  id="notesFilterAll"
+                  aria-pressed="false"
+                >
+                  全部笔记
+                </button>
+              </div>
+            </div>
+            <p class="notes-intro" id="notesIntro">
+              在逐字稿中选中文字，点击浮条上的「笔记」即可保存。
+            </p>
+            <div id="notesList"></div>
+          </div>
+        </div>
+
+        <!-- TAB: Report (纪要, #30) - the end-of-session Session Digest -->
+        <div class="tab-panel" data-panel="report">
+          <div class="section">
+            <div class="section-header">
+              <div class="section-title">学习纪要</div>
+            </div>
+            <button class="session-btn" id="generateCourseSummaryBtn" type="button" hidden>生成学习纪要</button>
+            <div class="report-tab-hint" id="reportTabHint" style="display: none"></div>
+            <div class="report-tab-actions" id="reportTabActions" style="display: none">
+              <button class="enhance-btn" id="reportOpenBtn" type="button">
+                在新标签页打开
+              </button>
+              <button class="enhance-btn" id="reportPrintBtn" type="button">
+                打印 / 存为 PDF
+              </button>
+              <button class="enhance-btn" id="reportDownloadHtmlBtn" type="button">
+                下载 HTML
+              </button>
+              <button class="enhance-btn" id="reportDownloadMdBtn" type="button">
+                下载 Markdown
+              </button>
+            </div>
+            <div class="report-tab-error" id="reportTabError" style="display: none">
+              <div class="report-tab-error-text" id="reportTabErrorText"></div>
+              <button class="session-btn" id="reportRetryBtn" type="button">重试</button>
+            </div>
+            <div id="reportTabBody" class="report-compact-host" style="display: none"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="settings.js"></script>
+    <script src="speech-transcription.js"></script>
+    <script src="session-pipeline.js"></script>
+    <script src="session-timeline.js"></script>
+    <script src="contracts/platform-video-id.js"></script>
+    <script src="source-platforms.js"></script>
+    <script src="report-render.js"></script>
+    <script src="sidepanel.js"></script>
+  </body>
+</html>

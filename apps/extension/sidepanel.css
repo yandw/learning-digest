@@ -1,0 +1,2447 @@
+@import url("panel-spacing.css");
+
+/*
+ * SIDE PANEL STYLES — Learning Digest (UI v2 · warm paper + ink + ultramarine)
+ *
+ * Shares the Web library's v2 token palette (design/v2 board B0). System
+ * fonts keep the extension self-contained; no third-party font requests.
+ */
+
+/* ============================================================
+   CSS VARIABLES (UI v2 · aligned with apps/web/src/styles.css)
+   ============================================================ */
+:root {
+  --bg: #faf8f3;
+  --surface: #fff;
+  --surface-raised: #f3f0e8;
+  --border: #e8e3d7;
+  --border-heavy: #d9d2c0;
+  --text: #1b1812;
+  --text-secondary: #5d574a;
+  --text-muted: #9a937f;
+
+  --accent: #3d53e7;
+  --accent-hover: #2c3ec4;
+  --accent-dim: #ecf0fe;
+  --accent-deep: #2c3ec4;
+  --sage: #2f9e68;
+  --sage-dim: #f3f0e8;
+  --success: #2f9e68;
+  --highlight: #e39b2d;
+  --highlight-dim: #fbf2de;
+  --danger: #d24a3e;
+
+  --shadow-sm: 0 1px 2px rgba(27, 24, 18, 0.05), 0 1px 6px rgba(27, 24, 18, 0.05);
+  --shadow-md: 0 2px 6px rgba(27, 24, 18, 0.06), 0 12px 28px -8px rgba(27, 24, 18, 0.14);
+  --shadow-lg: 0 4px 12px rgba(27, 24, 18, 0.08), 0 24px 56px -12px rgba(27, 24, 18, 0.22);
+
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 20px;
+  --r-pill: 999px;
+
+  --font-display: Georgia, "Songti SC", "Noto Serif SC", serif;
+  --font-body: -apple-system, "Segoe UI", "Hiragino Sans GB", "Microsoft YaHei",
+    "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-reading: -apple-system, "Segoe UI", "Hiragino Sans GB", "Microsoft YaHei",
+    "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Menlo", "Consolas", monospace;
+}
+
+/* ============================================================
+   RESET & BASE
+   ============================================================ */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  min-width: 320px;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid oklch(62% 0.14 264 / 45%);
+  outline-offset: 2px;
+}
+
+/* Scrollbar — minimal, on-theme */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-heavy);
+  border-radius: var(--r-pill);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+/* ============================================================
+   HEADER
+   ============================================================ */
+.header {
+  flex-shrink: 0;
+  margin-inline: clamp(16px, 6vw, 24px);
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 17px/1.2 var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+.panel-brand::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 2.5px;
+  background: var(--highlight);
+  transform: rotate(45deg);
+  content: "";
+}
+
+.panel-topline {
+  display: flex;
+  min-height: 60px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.header:has(.session-course-card:not([hidden])) .panel-topline {
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-controls {
+  position: relative;
+  z-index: 2;
+}
+
+.panel-controls summary {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  list-style: none;
+  border-radius: var(--r-pill);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 22px;
+}
+
+.panel-controls summary::-webkit-details-marker {
+  display: none;
+}
+
+.panel-controls summary:hover,
+.panel-controls[open] summary {
+  background: var(--surface-raised);
+}
+
+.session-course-card,
+.header .video-info {
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 10px var(--ld-panel-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.session-course-card h2 {
+  color: var(--text);
+  font-size: 19px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.session-course-state {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.header:has(.session-course-card:not([hidden])) .video-info {
+  display: none !important;
+}
+
+.header-actions {
+  position: absolute;
+  inset: 40px 0 auto auto;
+  display: grid;
+  min-width: 172px;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+/* 0.2.34 挂载页面切换：与 .settings-btn 同高的紧凑下拉，长标题截断。
+   optgroup 让「当前挂载 / 其他页面」自带分组，选中项即挂载页。 */
+.mount-page-select {
+  min-height: 32px;
+  max-width: 150px;
+  flex-shrink: 1;
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font: 600 12px/1.4 var(--font-body);
+  text-overflow: ellipsis;
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.mount-page-select:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.mount-page-select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.settings-btn {
+  min-height: 32px;
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font: 600 12px/1.4 var(--font-body);
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.settings-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+/* The 重新获取字幕 recheck states (the button carries the verdict):
+   busy — the probe is running; ok — captions found; no — an honest
+   无字幕 with the reader's reason in the tooltip; error — the page or
+   the worker could not answer at all. */
+.settings-btn.recheck-busy,
+.settings-btn.recheck-busy:hover {
+  border-color: var(--border);
+  color: var(--text-secondary);
+  background: var(--surface);
+  cursor: default;
+  opacity: 0.7;
+}
+
+.settings-btn.recheck-ok,
+.settings-btn.recheck-ok:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.settings-btn.recheck-no,
+.settings-btn.recheck-no:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: oklch(52% 0.18 25 / 8%);
+}
+
+.settings-btn.recheck-error,
+.settings-btn.recheck-error:hover {
+  border-color: var(--border);
+  color: var(--danger);
+  background: var(--surface);
+}
+
+/* ============================================================
+   TAB NAVIGATION
+   ============================================================ */
+.tabs {
+  display: flex;
+  gap: clamp(14px, 5vw, 24px);
+  margin-top: 8px;
+}
+
+.tab {
+  min-height: 44px;
+  padding: 8px 0 6px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font: 500 14px var(--font-body);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tab:hover,
+.tab.active {
+  color: var(--text);
+}
+
+.tab.active {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* ============================================================
+   CONTENT AREA
+   ============================================================ */
+.content {
+  flex: 1;
+  min-height: 0;
+  padding: 18px clamp(16px, 6vw, 24px) 24px;
+  overflow-y: auto;
+}
+
+.tab-panel {
+  display: none;
+}
+
+.tab-panel.active {
+  display: block;
+  animation: fadeIn 0.25s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ============================================================
+   SUMMARY BOX — The main insight at the top
+   ============================================================ */
+.summary-box {
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  border-left: 4px solid var(--accent);
+  padding: 20px 22px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-md);
+}
+
+.summary-text {
+  font-family: var(--font-reading);
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--text);
+}
+
+/* ============================================================
+   WORTH WATCHING IF — The 3 bullet points
+   ============================================================ */
+.worth-section {
+  margin-bottom: 26px;
+}
+
+.worth-label {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: -0.2px;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+
+.worth-list {
+  list-style: none;
+}
+
+.worth-item {
+  font-family: var(--font-reading);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  padding: 11px 0 11px 26px;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+}
+
+.worth-item::before {
+  content: "→";
+  position: absolute;
+  left: 0;
+  top: 11px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.worth-item:last-child {
+  border-bottom: none;
+}
+
+/* ============================================================
+   TAGS — soft sage pills
+   ============================================================ */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 26px;
+}
+
+.tag {
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 11.5px;
+  letter-spacing: 0.2px;
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  color: var(--sage);
+  background: var(--sage-dim);
+}
+
+/* ============================================================
+   SECTION TITLES
+   ============================================================ */
+.section {
+  margin-bottom: 28px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.section-header .section-title {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.transcript-section-header {
+  align-items: center;
+  flex-direction: row;
+  gap: 10px;
+}
+
+.global-language-control {
+  max-width: 100%;
+}
+
+.transcript-mode-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--surface-raised);
+  white-space: nowrap;
+}
+
+.transcript-mode-btn {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font: 600 10.5px/1.3 var(--font-body);
+}
+
+.transcript-mode-btn:hover {
+  color: var(--accent);
+}
+
+.transcript-mode-btn.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.translation-spinner {
+  display: none;
+  width: 12px;
+  height: 12px;
+  margin: 0 4px 0 2px;
+  border: 2px solid var(--border-heavy);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: translationSpin 0.8s linear infinite;
+}
+
+.translation-spinner.visible {
+  display: inline-block;
+}
+
+@keyframes translationSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.section-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.section-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 18px;
+  letter-spacing: -0.3px;
+  color: var(--text);
+  margin-bottom: 14px;
+}
+
+/* Generic small button (enhance / copy / export / filters) */
+.enhance-btn {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 11.5px;
+  padding: 6px 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.enhance-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.enhance-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.transcript-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  position: relative;
+}
+
+/* Transcript search uses one quiet control, so it stays easy to scan. */
+.transcript-search {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  margin: 2px 0 10px;
+  padding: 0 6px 0 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.transcript-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-dim);
+}
+
+.transcript-search-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+.transcript-search-input {
+  min-width: 0;
+  flex: 1;
+  padding: 8px 8px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: 500 12px/1.4 var(--font-body);
+}
+
+.transcript-search-input::placeholder {
+  color: var(--text-muted);
+}
+
+/* Chrome adds a second clear icon to search inputs unless we hide it. */
+.transcript-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.transcript-search-clear,
+.transcript-search-nav button {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font: 600 15px/1 var(--font-body);
+}
+
+.transcript-search-clear[hidden] {
+  display: none;
+}
+
+.transcript-search-clear:hover,
+.transcript-search-nav button:hover:not(:disabled) {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.transcript-search-nav button:disabled {
+  color: var(--border-heavy);
+  cursor: default;
+}
+
+.transcript-search-count {
+  min-width: 48px;
+  padding: 0 7px;
+  color: var(--text-muted);
+  font: 600 10.5px/1.2 var(--font-body);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.transcript-search-nav {
+  display: flex;
+  padding-left: 3px;
+  border-left: 1px solid var(--border);
+}
+
+/* Hide the top of a rebuilt transcript until its saved position is applied. */
+.content.restoring-transcript-view #resultsState {
+  visibility: hidden;
+}
+
+/* ============================================================
+   OVERVIEW TAB (Session Digest view, #31)
+   ============================================================ */
+
+.overview-empty {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  padding: 4px 0 12px;
+}
+
+.overview-topics,
+.overview-quotes {
+  margin: 0;
+  padding: 0;
+}
+
+/* The Overview timeline mirrors the report page's step bar: numbered dots on
+   a shared vertical line, one stop per Topic. */
+.overview-topic {
+  display: flex;
+  gap: 10px;
+  position: relative;
+}
+
+.overview-topic + .overview-topic {
+  padding-top: 12px;
+}
+
+.overview-topic-step {
+  align-items: flex-start;
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  position: relative;
+  width: 22px;
+}
+
+.overview-topic-step::after {
+  background: var(--border);
+  bottom: -12px;
+  content: "";
+  left: 50%;
+  position: absolute;
+  top: 20px;
+  transform: translateX(-50%);
+  width: 2px;
+}
+
+.overview-topic:last-child .overview-topic-step::after {
+  display: none;
+}
+
+.overview-topic-dot {
+  background: var(--accent);
+  border-radius: 50%;
+  color: #ffffff;
+  flex: 0 0 auto;
+  font-size: 11px;
+  height: 18px;
+  line-height: 18px;
+  text-align: center;
+  width: 18px;
+  z-index: 1;
+}
+
+.overview-topic-content {
+  min-width: 0;
+}
+
+.overview-topic-title {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+  margin: 0 0 2px;
+}
+
+.overview-topic-summary {
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.overview-quote {
+  background: var(--accent-dim);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+}
+
+.overview-quote:last-child {
+  margin-bottom: 0;
+}
+
+.overview-quote-text {
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* Clickable [m:ss] timestamps: they jump into the Session transcript. */
+.overview-time {
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 0;
+}
+
+.overview-time:hover {
+  text-decoration: underline;
+}
+
+.overview-time:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ============================================================
+   TRANSCRIPT TAB
+   ============================================================ */
+
+.transcript-entry {
+  display: flex;
+  gap: 12px;
+  padding: 11px 10px;
+  border-radius: var(--r-sm);
+  margin-bottom: 2px;
+  transition: background 0.14s ease;
+  cursor: pointer;
+}
+
+.transcript-entry:hover {
+  background: var(--surface-raised);
+}
+
+/* A search result can be current without moving the video playback position. */
+.transcript-entry.search-current {
+  background: var(--surface-raised);
+  box-shadow: inset 3px 0 0 var(--highlight);
+}
+
+.transcript-search-highlight {
+  padding: 1px 0;
+  border-radius: 3px;
+  background: var(--highlight-dim);
+  color: inherit;
+}
+
+.transcript-search-highlight.current {
+  background: var(--highlight);
+  color: var(--text);
+}
+
+.transcript-time {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent);
+  min-width: 46px;
+  padding-top: 2px;
+  flex-shrink: 0;
+}
+
+.transcript-text {
+  font-family: var(--font-reading);
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.transcript-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.transcript-original,
+.transcript-translation {
+  display: block;
+}
+
+.transcript-original + .transcript-translation {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+}
+
+.transcript-translation {
+  color: var(--text);
+}
+
+.translation-pending {
+  color: var(--text-muted);
+}
+
+.translation-error {
+  color: var(--accent);
+}
+
+.translation-retry-btn {
+  margin-left: 7px;
+  padding: 2px 7px;
+  border: 1px solid currentColor;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: 600 10px/1.4 var(--font-body);
+}
+
+@media (max-width: 390px) {
+  .transcript-header-main {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+/* Enhanced transcript paragraphs */
+.transcript-paragraph {
+  font-family: var(--font-reading);
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.8;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.transcript-paragraph:last-child {
+  border-bottom: none;
+}
+
+.transcript-paragraph.translating {
+  color: var(--text-muted);
+  position: relative;
+}
+
+.transcript-paragraph.translating::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 40px;
+  height: 2px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  opacity: 0.4;
+  animation: paraPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes paraPulse {
+  0%,
+  100% {
+    opacity: 0.2;
+    width: 40px;
+  }
+  50% {
+    opacity: 0.6;
+    width: 80px;
+  }
+}
+
+.transcript-paragraph.translated {
+  animation: fadeIn 0.3s ease;
+}
+
+.transcript-entry.translating {
+  position: relative;
+}
+
+.transcript-entry.translating .transcript-text {
+  color: var(--text-muted);
+}
+
+.transcript-entry.translating::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 40px;
+  height: 2px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  opacity: 0.4;
+  animation: paraPulse 1.2s ease-in-out infinite;
+}
+
+.transcript-entry.translated {
+  animation: fadeIn 0.3s ease;
+}
+
+/* Active playback highlight */
+/* Follow playback button — floating pill */
+/* ============================================================
+   LOADING STATE
+   ============================================================ */
+.loading-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 400px;
+  gap: 24px;
+}
+
+.loading-bar {
+  width: 200px;
+  height: 5px;
+  background: var(--border);
+  border-radius: var(--r-pill);
+  position: relative;
+  overflow: hidden;
+}
+
+.loading-bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 60%;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  animation: loading 1.5s ease-in-out infinite;
+}
+
+@keyframes loading {
+  0% {
+    left: -60%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+.loading-bar-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+
+.loading-text {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: -0.2px;
+  color: var(--text-secondary);
+}
+
+.loading-subtext {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.6;
+}
+
+/* ============================================================
+   ERROR STATE
+   ============================================================ */
+.error-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  text-align: center;
+  gap: 16px;
+  padding: 20px;
+}
+
+.error-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--danger);
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--danger);
+  line-height: 1;
+}
+
+.error-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 22px;
+  letter-spacing: -0.3px;
+  color: var(--text);
+}
+
+.error-message {
+  font-family: var(--font-reading);
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  max-width: 280px;
+}
+
+.error-btn {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.2px;
+  padding: 11px 28px;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  margin-top: 8px;
+  box-shadow: 0 1px 2px rgba(44, 62, 196, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.error-btn:hover {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+}
+
+/* ============================================================
+   WELCOME STATE (no video detected)
+   ============================================================ */
+.welcome-container {
+  display: grid;
+  padding: 5px 0 24px;
+}
+
+.welcome-title,
+.current-page h1 {
+  margin: 8px 0;
+  color: var(--text);
+  font-size: 24px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.welcome-desc,
+.current-page {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.current-page {
+  padding: 0 0 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.current-page h1 {
+  margin: 16px 0;
+}
+
+.welcome-desc.page-learning-hint {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  color: var(--sage);
+  background: var(--sage-dim);
+}
+
+.auth-gate-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.auth-gate-btn {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.auth-gate-recheck {
+  min-height: 36px;
+  padding: 6px 8px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-family: var(--font-reading);
+  font-size: 12.5px;
+}
+
+.auth-gate-recheck:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+/* Ticket 5.4 (#93): the gate's own settings entry — the re-link button can
+   point at a stale address after a port change, so the fix lives next to
+   it, with the update-first order spelled out. */
+.link-btn {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-family: var(--font-reading);
+  font-size: 12.5px;
+}
+
+.link-btn:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+.auth-gate-settings,
+.auth-gate-waiting {
+  max-width: none;
+}
+
+.auth-gate-settings {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.auth-gate-settings-hint,
+.auth-gate-waiting {
+  max-width: none;
+  color: var(--text-secondary);
+  font-family: var(--font-reading);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: left;
+}
+
+/* ============================================================
+   NEUTRAL PAGE SCOPE NOTICE
+   ============================================================ */
+.page-scope-notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px var(--ld-panel-inset);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+
+.page-scope-notice-text {
+  color: var(--text-secondary);
+  font-family: var(--font-reading);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.page-scope-notice-close {
+  flex: none;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.page-scope-notice-close:hover {
+  color: var(--text);
+}
+
+/* ============================================================
+   LIBRARY ENTRIES
+   ============================================================ */
+.note-entry {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin: 4px 0 18px;
+}
+
+.entry-title {
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.note-entry label {
+  font-weight: 600;
+}
+
+.collect-entry {
+  margin-top: 18px;
+}
+
+.collect-entry:has(#collectPageBtn[hidden]) .collect-status,
+.note-status-saved {
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  background: var(--sage-dim);
+  color: var(--sage);
+}
+
+.collect-entry #openCollectedResourceBtn {
+  margin-top: 12px;
+}
+
+.note-entry-status {
+  max-width: none;
+  color: var(--text-secondary);
+  font-family: var(--font-reading);
+  font-size: 12.5px;
+  line-height: 1.6;
+  text-align: left;
+}
+
+.note-entry-status.note-status-saved {
+  color: var(--sage);
+  font-size: 14px;
+}
+
+.note-input {
+  width: 100%;
+  max-width: none;
+  min-height: 88px;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-reading);
+  font-size: 13px;
+  line-height: 1.6;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.note-input::placeholder {
+  color: var(--text-muted);
+}
+
+.note-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-dim);
+}
+
+.note-entry-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ============================================================
+   COURSE TAB LIST (P10, #59): the open course tabs, one chosen
+   as the learning target. Rows read like the collect entry; the
+   locked target row and the bar's 学习目标 line share the sage
+   accent so the recorded target reads as one object in both
+   places.
+   ============================================================ */
+.course-tabs {
+  margin-bottom: 16px;
+  padding: 16px var(--ld-panel-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.course-tabs-title {
+  margin-bottom: 12px;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.course-tab-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 192px;
+  overflow-y: auto;
+}
+
+.course-tab-row {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  text-align: left;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.course-tab-row:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--surface-raised);
+}
+
+.course-tab-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.course-tab-row-chosen {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.course-tab-row-target {
+  border-color: var(--sage);
+  background: var(--sage-dim);
+  cursor: default;
+}
+
+.course-tab-row-locked {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.course-tab-badge {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.course-tab-badge-video {
+  color: var(--accent-deep);
+  border-color: var(--accent);
+}
+
+.course-tab-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.course-tab-status {
+  font-family: var(--font-reading);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  margin-top: 10px;
+}
+
+.course-tab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.course-tab-actions .session-btn {
+  flex: 1 1 112px;
+}
+
+/* ============================================================
+   SHARE / ACTIONS BAR
+   ============================================================ */
+.actions-bar {
+  display: flex;
+  gap: 9px;
+  margin-bottom: 24px;
+}
+
+.action-btn {
+  flex: 1;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 12.5px;
+  letter-spacing: 0.2px;
+  padding: 11px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  text-align: center;
+}
+
+.action-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+/* ============================================================
+   VIDEO TITLE IN SIDE PANEL
+   ============================================================ */
+.video-info {
+  padding: 2px 0 0;
+  margin-bottom: 0;
+}
+
+.video-title {
+  font-family: var(--font-reading);
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--text);
+  line-height: 1.45;
+  margin-bottom: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.video-channel {
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* ============================================================
+   SELECTION ACTIONS & EXPLAIN MODAL
+   ============================================================ */
+.explain-tooltip {
+  position: absolute;
+  z-index: 1000;
+  max-width: min(300px, calc(100vw - 24px));
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-heavy);
+  border-radius: 11px;
+  background: var(--surface);
+  transform: translateX(-50%);
+  animation: selectionToolbarIn 0.15s ease;
+  box-shadow: 0 8px 24px rgba(50, 42, 32, 0.16);
+}
+
+/* Keep horizontal centering in every animation frame. The shared fadeIn
+   animation owns transform and would temporarily remove translateX(-50%). */
+@keyframes selectionToolbarIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.explain-btn,
+.selection-note-btn {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0;
+  flex: 1 1 50%;
+  min-width: 72px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background 0.14s ease,
+    color 0.14s ease;
+}
+
+.explain-btn:hover:not(:disabled),
+.selection-note-btn:hover:not(:disabled) {
+  background: var(--surface-raised);
+  color: var(--accent-hover);
+}
+
+.explain-btn:focus-visible,
+.selection-note-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.selection-note-btn {
+  border-left: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.explain-btn:disabled,
+.selection-note-btn:disabled {
+  cursor: default;
+  color: var(--text-muted);
+}
+
+.explain-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(46, 42, 36, 0.55);
+  backdrop-filter: blur(3px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: fadeIn 0.2s ease;
+}
+
+.explain-modal {
+  width: 100%;
+  max-width: 400px;
+  max-height: 80vh;
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+}
+
+.explain-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+
+.explain-modal-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 18px;
+  letter-spacing: -0.3px;
+  color: var(--accent);
+}
+
+.explain-modal-close {
+  font-family: var(--font-body);
+  font-size: 16px;
+  padding: 4px 10px;
+  background: none;
+  border: none;
+  border-radius: var(--r-pill);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.explain-modal-close:hover {
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.explain-selected-text {
+  padding: 16px 20px;
+  background: var(--accent-dim);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-reading);
+  font-size: 13px;
+  font-style: italic;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.explain-modal-content {
+  padding: 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.explain-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+}
+
+.explain-text {
+  font-family: var(--font-reading);
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text);
+}
+
+.explain-text p {
+  margin-bottom: 12px;
+}
+
+.explain-error {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  color: var(--accent);
+  padding: 16px;
+  border-radius: var(--r-sm);
+  background: var(--accent-dim);
+}
+
+/* ============================================================
+   NOTES TAB
+   ============================================================ */
+
+/* Segmented filter control (This Video / All Notes) */
+.notes-filter {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: var(--surface-raised);
+  border-radius: var(--r-pill);
+}
+
+.notes-filter .enhance-btn {
+  padding: 5px 12px;
+  font-size: 11px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+}
+
+.notes-filter .enhance-btn:hover:not(:disabled) {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.notes-filter .enhance-btn:focus-visible {
+  outline: 3px solid var(--accent-hover);
+  outline-offset: 2px;
+}
+
+.notes-filter .enhance-btn.active {
+  background: var(--accent);
+  color: white;
+  box-shadow: 0 2px 6px oklch(48% 0.085 174 / 22%);
+}
+
+.notes-filter .enhance-btn.active:hover:not(:disabled) {
+  background: var(--accent-hover);
+  color: white;
+}
+
+.notes-filter .enhance-btn.active:focus-visible {
+  background: var(--accent);
+  color: white;
+}
+
+.notes-intro {
+  font-family: var(--font-reading);
+  font-size: 13.5px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 44px 20px;
+  line-height: 1.7;
+}
+
+.note-item {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 15px 16px;
+  margin-bottom: 11px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: all 0.18s ease;
+}
+
+.note-item:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
+}
+
+.note-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 11px;
+}
+
+.note-timestamp {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--accent);
+  background: var(--accent-dim);
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.note-timestamp:hover {
+  background: var(--accent);
+  color: white;
+}
+
+.note-video-title {
+  font-family: var(--font-reading);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.note-delete {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease,
+    color 0.18s ease;
+}
+
+.note-delete:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.note-delete:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.note-delete svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.note-text {
+  font-family: var(--font-reading);
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+
+.note-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.note-action-btn {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 11.5px;
+  padding: 6px 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.note-action-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+/* Session capture (xiaoe-tech Source Platform) */
+.session-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 12px var(--ld-panel-inset);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.session-status {
+  color: var(--text-secondary);
+  font-size: 12px;
+  flex-basis: 100%;
+}
+
+.header-actions .session-bar {
+  gap: 6px;
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+}
+
+.session-btn {
+  min-height: 38px;
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: 0 1px 2px rgba(44, 62, 196, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.session-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.session-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.session-btn-end {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.session-btn-end:hover:not(:disabled) {
+  background: var(--border);
+}
+
+.session-btn-clear {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.session-btn-clear:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+/* Start hint: the panel cannot start the capture itself (Chrome only allows
+   tabCapture from a toolbar-icon invocation), so the idle state shows this
+   actionable-looking pointer at the real entry point instead of a dead
+   button. */
+.session-start-hint {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px dashed var(--accent);
+  border-radius: var(--r-sm);
+  background: var(--accent-dim);
+  color: var(--accent-hover);
+  cursor: default;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.session-start-hint-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: session-start-hint-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes session-start-hint-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.session-pending .session-record-text {
+  color: var(--text-muted);
+}
+
+.session-pending-spinner {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  margin-top: 3px;
+  border: 2px solid var(--accent-dim);
+  border-radius: 50%;
+  border-top-color: var(--accent);
+  animation: session-pending-spin 0.8s linear infinite;
+}
+
+@keyframes session-pending-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.session-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 纪要 tab (#30): the compact report fragment, the tab's hint/error states
+   and the open/download actions. The fragment reuses the full report's class
+   names, restyled here for the narrow panel column. */
+.report-tab-hint {
+  color: var(--text-muted);
+  display: flex;
+  font-size: 13px;
+  line-height: 1.6;
+  padding: 10px 0;
+}
+
+.report-tab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 0 10px;
+}
+
+.report-tab-error {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--highlight);
+  border-radius: var(--r-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0 10px;
+  padding: 10px 12px;
+}
+
+.report-tab-error-text {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.report-compact-host {
+  overflow-y: auto;
+}
+
+.report-compact {
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  padding: 4px 0 12px;
+  /* Schema v2 (0.1.38): the compact fragment cycles the full report's flat
+     category palette (see REPORT_STYLE in report-render.js); the tokens are
+     duplicated here so the panel stylesheet stays self-contained. */
+  --cat-blue-bg: #ecf0fe;
+  --cat-blue-border: #3d53e7;
+  --cat-green-bg: #e5f3eb;
+  --cat-green-border: #2f9e68;
+  --cat-amber-bg: #fbf2de;
+  --cat-amber-border: #e39b2d;
+  --cat-purple-bg: #f1eafe;
+  --cat-purple-border: #7a4fe0;
+}
+
+.report-compact .report-header {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+}
+
+.report-compact .report-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.report-compact .report-meta {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.report-compact .report-section-title {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+
+/* The compact step bar mirrors the full report's timeline: numbered dots on
+   a shared vertical line, one stop per Topic. */
+.report-compact .topic-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.report-compact .report-topic {
+  display: flex;
+  gap: 10px;
+  position: relative;
+}
+
+.report-compact .report-topic + .report-topic {
+  padding-top: 12px;
+}
+
+.report-compact .topic-step {
+  align-items: flex-start;
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  position: relative;
+  width: 22px;
+}
+
+.report-compact .topic-step::after {
+  background: var(--border);
+  bottom: -12px;
+  content: "";
+  left: 50%;
+  position: absolute;
+  top: 20px;
+  transform: translateX(-50%);
+  width: 2px;
+}
+
+.report-compact .report-topic:last-child .topic-step::after {
+  display: none;
+}
+
+.report-compact .topic-step-dot {
+  background: var(--accent);
+  border-radius: 50%;
+  color: #ffffff;
+  flex: 0 0 auto;
+  font-size: 11px;
+  height: 18px;
+  line-height: 18px;
+  text-align: center;
+  width: 18px;
+  z-index: 1;
+}
+
+/* Schema v2 (0.1.38): the compact fragment mirrors the full report's flat
+   cards — the 核心要点 deep-blue card, Topic bullets on the tinted card, and
+   the 主题归纳 category grid cycling the palette above. */
+.report-compact .topic-content {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-sm);
+  min-width: 0;
+  padding: 8px 10px;
+}
+
+.report-compact .topic-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 2px;
+}
+
+.report-compact .topic-time {
+  background: var(--accent-dim);
+  border-radius: 999px;
+  color: var(--accent);
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 0 6px;
+}
+
+.report-compact .topic-summary {
+  color: var(--text-secondary);
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.report-compact .overview-card {
+  background: var(--sage-dim);
+  border-radius: 10px;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px;
+}
+
+.report-compact .overview-card li {
+  padding-left: 14px;
+  position: relative;
+}
+
+.report-compact .overview-card li::before {
+  background: var(--accent);
+  border-radius: 50%;
+  content: "";
+  height: 6px;
+  left: 0;
+  position: absolute;
+  top: 0.7em;
+  width: 6px;
+}
+
+.report-compact .topic-bullets {
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.report-compact .topic-bullets li {
+  padding-left: 12px;
+  position: relative;
+}
+
+.report-compact .topic-bullets li::before {
+  background: var(--accent);
+  border-radius: 50%;
+  content: "";
+  height: 5px;
+  left: 0;
+  opacity: 0.55;
+  position: absolute;
+  top: 0.7em;
+  width: 5px;
+}
+
+.report-compact .category-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.report-compact .category-card {
+  background: var(--cat-bg, var(--cat-blue-bg));
+  border: 1px solid var(--cat-border, var(--cat-blue-border));
+  border-radius: var(--r-sm);
+  padding: 8px 10px;
+}
+
+.report-compact .category-card.cat-0 { --cat-bg: var(--cat-blue-bg); --cat-border: var(--cat-blue-border); }
+.report-compact .category-card.cat-1 { --cat-bg: var(--cat-green-bg); --cat-border: var(--cat-green-border); }
+.report-compact .category-card.cat-2 { --cat-bg: var(--cat-amber-bg); --cat-border: var(--cat-amber-border); }
+.report-compact .category-card.cat-3 { --cat-bg: var(--cat-purple-bg); --cat-border: var(--cat-purple-border); }
+
+.report-compact .category-chip {
+  background: var(--cat-border, var(--cat-blue-border));
+  border-radius: 999px;
+  color: #ffffff;
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  padding: 0 8px;
+}
+
+.report-compact .category-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.report-compact .category-points li {
+  padding-left: 12px;
+  position: relative;
+}
+
+.report-compact .category-points li::before {
+  background: var(--cat-border, var(--cat-blue-border));
+  border-radius: 50%;
+  content: "";
+  height: 5px;
+  left: 0;
+  position: absolute;
+  top: 0.7em;
+  width: 5px;
+}
+
+.report-compact .report-footer {
+  color: var(--text-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.report-compact .quote-item {
+  background: var(--accent-dim);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+}
+
+.report-compact .quote-item:last-child {
+  margin-bottom: 0;
+}
+
+.report-compact .quote-time {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.report-compact .todo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.report-compact .todo-item {
+  padding: 2px 0;
+}
+
+.report-compact .todo-item label {
+  align-items: baseline;
+  display: flex;
+  gap: 8px;
+}
+
+.report-compact .todo-item input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+
+.report-compact .todo-text {
+  color: var(--text);
+}
+
+.report-compact .report-empty {
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.session-transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  padding: 12px;
+  width: 100%;
+}
+
+.session-record {
+  display: flex;
+  gap: 8px;
+  line-height: 1.5;
+}
+
+.session-record-stamp {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.session-record-text {
+  font-size: 13px;
+}
+
+.session-record-failed .session-record-text {
+  color: var(--danger);
+}
+
+/* Ticket 2.7 (#70): the captions decision surface — the partial-coverage
+   notice's two entries (强制转写 / 按原样归档字幕) and the archived-captions
+   Session's standing new-interval entry. Buttons wrap under the notice text
+   and wrap their own labels across the narrow panel. */
+.session-captions-decision {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.session-captions-decision button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 12px;
+  white-space: normal;
+}
+
+.session-captions-decision button:hover {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+/* The source-caption row at the video's current playback position. This is a
+   read-only projection: no click handler or seek behavior is attached. */
+.session-record-playing {
+  background: var(--accent-dim);
+  border-radius: var(--r-sm);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.session-record-playing .session-record-stamp,
+.session-record-playing .session-record-text {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* A record the Overview jumped to, highlighted like the search's current
+   match; the class is removed again after a short pause. */
+.session-record-jump {
+  background: var(--surface-raised);
+  border-radius: var(--r-sm);
+  box-shadow: inset 3px 0 0 var(--highlight);
+}
+
+.recording-toast {
+  border-radius: var(--r-pill);
+  background: var(--accent-deep);
+  box-shadow: var(--shadow-md);
+  color: #fff;
+  font-size: 13px;
+  left: 50%;
+  opacity: 0;
+  padding: 8px 16px;
+  pointer-events: none;
+  position: fixed;
+  top: 12px;
+  transform: translateX(-50%) translateY(-8px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  z-index: 100;
+}
+
+.recording-toast-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}

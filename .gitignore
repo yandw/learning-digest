@@ -1,5 +1,17 @@
-# Secrets — your real keys live here, never commit them
-config.js
+# Secrets — your real keys live here, never commit them.
+# Root-anchored: the extension's local key config now lives at
+# apps/extension/config.js (legacy PoC-era copies sat at the repo root).
+# Nested units (apps/*/lib) version their config modules as code
+# (see apps/worker/worker/config.py).
+/config.js
+/apps/extension/config.js
+
+# Server unit runtime config (ticket 5.8, issue #97): the api/worker
+# config.json files hold credentials — copy each unit's
+# config.example.json to config.json locally; the example is committed,
+# the real file never is.
+/apps/api/config.json
+/apps/worker/config.json
 
 # OS / editor cruft
 .DS_Store
@@ -24,8 +36,17 @@ dist/
 
 # Environment
 .env
+# Feishu group-bot webhook secret (example file is committed, real one never is).
+/scripts/feishu-notify.env
 .env.*
 .env.test
 *.pem
 *.key
 .worktrees/
+
+# Python (apps/api FastAPI rewrite): venvs, bytecode, test/tooling caches.
+# pyproject.toml, uv.lock, app/ and tests/ are versioned code, never ignored.
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

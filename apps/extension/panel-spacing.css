@@ -1,0 +1,3 @@
+:root {
+  --ld-panel-inset: clamp(8px, 2.5vw, 12px);
+}
